@@ -77,7 +77,10 @@ class SpookResponses:
         try:
             reported_model = response["model"]
             choice, = response["choices"]
-            text = choice["message"]["content"]
+            message = choice["message"]
+            if not isinstance(message, dict):
+                raise TypeError("expected a message object")
+            text = message.get("content")
             finish_reason = choice["finish_reason"]
             raw_usage = response["usage"]
             usage = {
@@ -88,7 +91,7 @@ class SpookResponses:
             raise SpookResponseError("Spook returned an invalid completion or usage record") from None
         if reported_model != self.model:
             raise SpookResponseError("Spook response model differs from the requested model")
-        if finish_reason != "stop" or not isinstance(text, str):
+        if finish_reason != "stop" or (text is not None and not isinstance(text, str)):
             raise SpookResponseError("Spook did not return a completed text response")
         if any(type(count) is not int or count < 0 for count in usage.values()):
             raise SpookResponseError("Spook returned invalid token counts")
@@ -98,5 +101,7 @@ class SpookResponses:
         ):
             if source in raw_usage:
                 usage[destination] = raw_usage[source]
-        return {"text": text, "usage": usage, "model": self.model,
-                "reported_model": reported_model}
+        # Spook omits content when the assistant emits only reasoning. The
+        # controller decides which stages allow an empty visible response.
+        return {"text": text if text is not None else "", "usage": usage,
+                "model": self.model, "reported_model": reported_model}

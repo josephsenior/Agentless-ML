@@ -6,7 +6,12 @@ import pytest
 from agentless_ml.workflow.spook import SPOOK_ENDPOINT, SpookResponseError, SpookResponses
 
 
-def test_spook_sends_astra_xhigh_and_translates_usage(monkeypatch, tmp_path):
+@pytest.mark.parametrize("message", [
+    {"role": "assistant", "content": ""},
+    {"role": "assistant", "content": None},
+    {"role": "assistant", "reasoning_content": "internal reasoning"},
+])
+def test_spook_sends_astra_xhigh_and_translates_usage(monkeypatch, tmp_path, message):
     monkeypatch.delenv("SPOOK_API_KEY", raising=False)
     env_file = tmp_path / ".env"
     env_file.write_text('export SPOOK_API_KEY="test-key"\n', encoding="utf-8")
@@ -23,7 +28,7 @@ def test_spook_sends_astra_xhigh_and_translates_usage(monkeypatch, tmp_path):
         }
         return io.StringIO(json.dumps({
             "model": "gpt-6-astra",
-            "choices": [{"finish_reason": "stop", "message": {"content": ""}}],
+            "choices": [{"finish_reason": "stop", "message": message}],
             "usage": {
                 "prompt_tokens": 20,
                 "completion_tokens": 5,
