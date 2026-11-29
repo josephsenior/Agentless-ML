@@ -139,8 +139,10 @@ def main(argv=None):
         help="Recorded response directory, never a model provider",
     )
     live = parser.add_mutually_exclusive_group()
-    live.add_argument("--live", "--live-subscription", dest="live_subscription",
-                      action="store_true", help="Use ChatGPT plan allowance")
+    live.add_argument("--live", "--live-spook", dest="live_spook",
+                      action="store_true", help="Use Spook API")
+    live.add_argument("--live-subscription", action="store_true",
+                      help="Use ChatGPT plan allowance")
     live.add_argument("--live-bedrock", action="store_true", help="Use Amazon Bedrock")
     parser.add_argument("--bedrock-region", default="eu-west-3")
     parser.add_argument("--grinta-root", type=Path)
@@ -171,7 +173,7 @@ def main(argv=None):
     if args.inspect_start:
         print(json.dumps(manifest, indent=2, sort_keys=True))
         return 0
-    if args.live_subscription or args.live_bedrock:
+    if args.live_spook or args.live_subscription or args.live_bedrock:
         if args.experiment or not args.repair_samples or args.repair_samples < 1:
             parser.error("Live mode requires positive --repair-samples and no --experiment")
         if args.live_subscription:
@@ -185,19 +187,33 @@ def main(argv=None):
         else:
             if args.grinta_root is not None:
                 parser.error("--grinta-root is only used for ChatGPT plan runs")
-            from agentless_ml.workflow.bedrock import BedrockResponses
-
-            try:
-                live_provider = BedrockResponses(
-                    model=args.model or "gpt-6.2-sol", reasoning=args.reasoning or "xhigh",
-                    region=args.bedrock_region, env_file=ROOT / ".env",
+            if args.live_spook:
+                from agentless_ml.workflow.spook import (
+                    DEFAULT_SPOOK_MODEL, DEFAULT_SPOOK_REASONING, SpookResponses,
                 )
-            except ValueError as exc:
-                parser.error(str(exc))
+
+                try:
+                    live_provider = SpookResponses(
+                        model=args.model or DEFAULT_SPOOK_MODEL,
+                        reasoning=args.reasoning or DEFAULT_SPOOK_REASONING,
+                        env_file=ROOT / ".env",
+                    )
+                except ValueError as exc:
+                    parser.error(str(exc))
+            else:
+                from agentless_ml.workflow.bedrock import BedrockResponses
+
+                try:
+                    live_provider = BedrockResponses(
+                        model=args.model or "gpt-6.2-sol", reasoning=args.reasoning or "xhigh",
+                        region=args.bedrock_region, env_file=ROOT / ".env",
+                    )
+                except ValueError as exc:
+                    parser.error(str(exc))
     else:
         live_provider = None
         if args.experiment is None:
-            parser.error("--experiment, --live, or --live-bedrock is required")
+            parser.error("--experiment, --live, --live-subscription, or --live-bedrock is required")
         experiment = json.loads((args.experiment / "experiment.json").read_bytes())
         if experiment["task_id"] != published.instance_id:
             raise ValueError("recorded responses belong to another task")

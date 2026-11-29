@@ -80,6 +80,12 @@ python -m pip install -e '.[dev]'
 python -m pytest
 ```
 
+Live DeepSWE batches use Spook API with GPT-6 Astra at xhigh by default. Set
+SPOOK_API_KEY in the ignored root .env file or in your environment. Batch runs
+can select the ChatGPT plan or Bedrock with --provider. For a single shared
+task, use --live for Spook, --live-subscription for the ChatGPT plan, or
+--live-bedrock for Bedrock.
+
 Framework tests do not need model credentials or hidden benchmark data.
 Some checks require an optional local toolchain and are skipped when it is
 unavailable. Actual benchmark runs need separately prepared repositories,

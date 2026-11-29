@@ -27,7 +27,7 @@ python tools/run_shared_deepswe_workflow.py `
   --source-repository <pinned-repository> `
   --workspace-root <new-workspace-directory> `
   --artifact-root <new-artifact-directory> `
-  --live `
+  --live-subscription `
   --grinta-root C:/Users/GIGABYTE/Desktop/Grinta `
   --model gpt-6.1-sol --reasoning medium `
   --edit-samples 1 --repair-samples 1
