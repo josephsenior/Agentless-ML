@@ -21,3 +21,7 @@ The prepared image added the verification prompt from Grinta commit 960926d79 to
 DeepSWE scored the patch unresolved at 0/24 issue tests and 162/162 regressions. The November 28 run scored 23/24 issue tests under the prior prompt. One attempt with each prompt cannot establish that the wording caused the difference. Local evidence is under artifacts/grinta-awilix-spook-astra-ultra-2026-11-29-verification/.
 
 Future Spook Astra benchmark runs use xhigh by default. The local Awilix setup is under artifacts/grinta-awilix-spook-astra-xhigh-2026-11-29/. Its offline preparation check passed against the pinned baseline with the updated prompt. No new model request was made to check the configuration.
+
+## GPT-6 Astra xhigh rerun
+
+The xhigh rerun used prompt revision 960926d79, verified in the trajectory. Grinta finished after ten complete replies and 446,858 processed tokens, about 4 minutes 23 seconds. It edited the error and resolver files and stopped before implementing the container initialization code. Its final message printed a test command. The trajectory records no terminal execution. The verifier scored 0/24 issue tests and 162/162 regressions. The one invalid read range received the new corrective hint. Evidence is under artifacts/grinta-awilix-spook-astra-xhigh-2026-11-29/.
