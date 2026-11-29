@@ -13,3 +13,9 @@ Local evidence is under `artifacts/grinta-awilix-spook-astra-ultra-2026-11-25/`.
 The rerun used the revised read_file description and recovery messages from local Grinta commit 1dfc03fbe. The same tool validation and task limits applied. The saved trajectory had zero missing-bound errors, compared with nine in the first attempt. Grinta performed 27 file reads and 11 terminal actions, and continued after three provider errors.
 
 The submitted patch passed 23/24 issue tests and 162/162 regressions. The score was unresolved because a resolution call after failed initialization returned without throwing. Grinta received 60 complete model replies and recorded 4,958,890 processed tokens in about 43 minutes. Local evidence is under artifacts/grinta-awilix-spook-astra-ultra-2026-11-28-read-file/.
+
+## November 29 rerun
+
+The prepared image added the verification prompt from Grinta commit 960926d79 to the November 28 image. The saved trajectory contains the new guidance. Grinta received seven complete replies and recorded 215,963 processed tokens in about 3 minutes 12 seconds. It ended with an implementation sketch and an offer to continue. The exported patch changed only the generated CTRF report, with no implementation edits or terminal checks recorded in the trajectory.
+
+DeepSWE scored the patch unresolved at 0/24 issue tests and 162/162 regressions. The November 28 run scored 23/24 issue tests under the prior prompt. One attempt with each prompt cannot establish that the wording caused the difference. Local evidence is under artifacts/grinta-awilix-spook-astra-ultra-2026-11-29-verification/.
