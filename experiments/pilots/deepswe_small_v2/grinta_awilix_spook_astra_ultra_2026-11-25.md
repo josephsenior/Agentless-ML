@@ -25,3 +25,7 @@ Future Spook Astra benchmark runs use xhigh by default. The local Awilix setup i
 ## GPT-6 Astra xhigh rerun
 
 The xhigh rerun used prompt revision 960926d79, verified in the trajectory. Grinta finished after ten complete replies and 446,858 processed tokens, about 4 minutes 23 seconds. It edited the error and resolver files and stopped before implementing the container initialization code. Its final message printed a test command. The trajectory records no terminal execution. The verifier scored 0/24 issue tests and 162/162 regressions. The one invalid read range received the new corrective hint. Evidence is under artifacts/grinta-awilix-spook-astra-xhigh-2026-11-29/.
+
+## Shorter verification prompt rerun
+
+The same Spook Astra xhigh setup used Grinta prompt revision b12bb6d44, verified in the saved trajectory. Grinta finished after 11 completed model replies and 477,041 processed tokens in about five minutes. It edited error and resolver code, then sent a final response identifying container initialization as the next step. The trajectory contains no terminal test call. The pinned verifier reported incompatible initializer types in the resolver interfaces and scored the patch unresolved at 0/24 issue tests and 49/162 regressions. The shorter prompt did not prevent early completion in this run. Evidence is under artifacts/grinta-awilix-spook-astra-xhigh-2026-11-29-general-verification/.
