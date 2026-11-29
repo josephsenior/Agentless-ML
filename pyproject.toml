@@ -18,7 +18,7 @@ dependencies = [
     "tree-sitter-go>=0.25,<0.26",
     "tree-sitter-javascript>=0.25,<0.26",
     # The released grammar rejects valid generic, indexed and array import types.
-    "tree-sitter-typescript @ git+https://github.com/vincentkoc/tree-sitter-typescript.git@11b6b729d31a9161a04abdbd0904de0780003b50",
+    "tree-sitter-typescript @ https://github.com/vincentkoc/tree-sitter-typescript/archive/11b6b729d31a9161a04abdbd0904de0780003b50.tar.gz#sha256=1707627e525ac382331b6b7691dd4f05963a936d3acc240d6eeede6f626c1a531",
 ]
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",

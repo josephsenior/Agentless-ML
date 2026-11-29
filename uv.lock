@@ -39,7 +39,7 @@ requires-dist = [
     { name = "tree-sitter-go", specifier = ">=0.25,<0.26" },
     { name = "tree-sitter-javascript", specifier = ">=0.25,<0.26" },
     { name = "tree-sitter-rust", specifier = ">=0.24,<0.25" },
-    { name = "tree-sitter-typescript", git = "https://github.com/vincentkoc/tree-sitter-typescript.git?rev=11b6b729d31a9161a04abdbd0904de0780003b50" },
+    { name = "tree-sitter-typescript", url = "https://github.com/vincentkoc/tree-sitter-typescript/archive/11b6b729d31a9161a04abdbd0904de0780003b50.tar.gz" },
 ]
 provides-extras = ["benchmarks", "dev"]
 
@@ -736,7 +736,12 @@ wheels = [
 [[package]]
 name = "tree-sitter-typescript"
 version = "0.23.2+vk.1"
-source = { git = "https://github.com/vincentkoc/tree-sitter-typescript.git?rev=11b6b729d31a9161a04abdbd0904de0780003b50#11b6b729d31a9161a04abdbd0904de0780003b50" }
+source = { url = "https://github.com/vincentkoc/tree-sitter-typescript/archive/11b6b729d31a9161a04abdbd0904de0780003b50.tar.gz" }
+sdist = { hash = "sha256:1707627e525ac382331b6b7691dd4f05963a936d3acc240d6eede6f626c1a531" }
+
+[package.metadata]
+requires-dist = [{ name = "tree-sitter", marker = "extra == 'core'", specifier = "~=0.23" }]
+provides-extras = ["core"]
 
 [[package]]
 name = "urllib3"
