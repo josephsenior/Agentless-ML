@@ -374,17 +374,24 @@ def test_line_beyond_displayed_trailing_blank_is_still_rejected(tmp_path, source
 
 def test_edit_samples_do_not_share_allowed_lines(tmp_path, source):
     repository, _ = source
-    long_source = "def add(a, b):\n" + "    # padding\n" * 40 + "    return a - b\n"
+    long_source = (
+        "def add(a, b):\n" + "    # padding\n" * 13
+        + "    subtotal = a + b\n" + "    # padding\n" * 26 + "    return a - b\n"
+    )
     (repository / "calculator.py").write_bytes(long_source.encode())
     git(repository, "add", ".")
     git(repository, "commit", "-m", "separated line contexts")
     recorded = responses()
+    reference_only_edit = (
+        "```python\n### calculator.py\n<<<<<<< SEARCH\n    subtotal = a + b\n"
+        "=======\n    subtotal = a * b\n>>>>>>> REPLACE\n```"
+    )
     bundle = replace(
         recorded,
         repairs=(),
         edit_samples=(
             RecordedEditSample(
-                "```\ncalculator.py\nline: 2\n```", (recorded.repairs[2],)
+                "```\ncalculator.py\nline: 2\n```", (recorded.repairs[2], reference_only_edit)
             ),
             RecordedEditSample(
                 "```\ncalculator.py\nline: 42\n```", (recorded.repairs[2],)
@@ -394,7 +401,14 @@ def test_edit_samples_do_not_share_allowed_lines(tmp_path, source):
     result = controller(
         tmp_path, (repository, git(repository, "rev-parse", "HEAD")), FakeRunner()
     ).run(bundle)
-    assert [a.status for a in result.attempts] == ["repair_error", "validated"]
+    repair_prompt = (Path(result.artifact_directory) / "localizations/0/repair.txt").read_text(
+        encoding="utf-8"
+    )
+    editable, reference = repair_prompt.split("--- BEGIN REFERENCE ---", 1)
+    assert "subtotal = a + b" not in editable
+    assert "subtotal = a + b" in reference
+    assert [a.status for a in result.attempts] == ["repair_error", "repair_error", "validated"]
+    assert "outside authorized intervals" in result.attempts[1].message
     assert result.prediction.selected_candidate_id == "loc-1-repair-0"
 
 

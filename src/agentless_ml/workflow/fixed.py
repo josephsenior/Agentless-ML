@@ -30,6 +30,7 @@ from agentless_ml.localization.context import render_project_tree
 from agentless_ml.localization.source_index import build_declaration_index, walk_symbols
 from agentless_ml.localization.locations import (
     DEFAULT_MAXIMUM_FILES,
+    render_omitted_source_context,
     render_reference_declarations,
 )
 from agentless_ml.localization.edit import (
@@ -822,6 +823,11 @@ class FixedWorkflowController:
                     )
 
                 symbol_locations = locations
+                visible_intervals = {
+                    path: [(start, min(context_line_counts[path], end)) for start, end in spans]
+                    for path, spans in intervals.items()
+                }
+                has_edit_localization = bool(responses.edit_samples) or responses.edit_localization is not None
 
                 def repair_prompt_for(
                     context: str, spans: dict[str, list[tuple[int, int]]]
@@ -829,14 +835,20 @@ class FixedWorkflowController:
                     languages = tuple(dict.fromkeys(
                         selected_adapters[path].language for path in spans
                     ))
+                    references = render_reference_declarations(
+                        symbol_locations, nodes, sources, spans
+                    )
+                    if has_edit_localization:
+                        nearby_source = render_omitted_source_context(
+                            sources, visible_intervals, spans
+                        )
+                        references = "\n\n".join(filter(None, (references, nearby_source)))
                     return build_repair_prompt(
                         self.task.problem_statement,
                         context,
                         language=languages[0] if languages else self.task.language,
                         mixed_languages=len(languages) > 1,
-                        reference_declarations=render_reference_declarations(
-                            symbol_locations, nodes, sources, spans
-                        ),
+                        reference_declarations=references,
                     )
 
                 edit_prompt = None
@@ -848,13 +860,6 @@ class FixedWorkflowController:
                     edit_prompt = render_edit_localization_prompt(
                         self.task.problem_statement, numbered_context
                     )
-                    visible_intervals = {
-                        path: [
-                            (start, min(context_line_counts[path], end))
-                            for start, end in spans
-                        ]
-                        for path, spans in intervals.items()
-                    }
                     _write_json(
                         directory / "symbol-context.json",
                         {
@@ -938,13 +943,7 @@ class FixedWorkflowController:
                     try:
                         locations = parse_edit_locations(
                             responses.edit_localization,
-                            {
-                                path: [
-                                    (start, min(context_line_counts[path], end))
-                                    for start, end in spans
-                                ]
-                                for path, spans in intervals.items()
-                            },
+                            visible_intervals,
                         )
                     except ValueError as exc:
                         raise WorkflowError(str(exc)) from exc

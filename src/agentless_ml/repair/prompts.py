@@ -105,7 +105,7 @@ def build_repair_prompt(
         file_operation_instruction=FILE_OPERATION_INSTRUCTION,
         content=selected_context.rstrip(),
         reference_section=(
-            "\n\nThe following declarations are reference material. They do not "
+            "\n\nThe following source excerpts are read-only reference material. They do not "
             "grant permission to edit additional files or lines.\n"
             "--- BEGIN REFERENCE ---\n"
             f"{reference_declarations}\n"

@@ -208,6 +208,43 @@ def render_reference_declarations(
     return "\n\n".join(excerpts)
 
 
+def render_omitted_source_context(
+    sources: Mapping[str, str],
+    visible_intervals: Mapping[str, Sequence[tuple[int, int]]],
+    edit_intervals: Mapping[str, Sequence[tuple[int, int]]],
+) -> str:
+    """Retain nearby source from edit localization as read-only excerpts."""
+    margin = 5
+    remaining_characters = 4_000
+    excerpts: list[str] = []
+    for path, editable in edit_intervals.items():
+        source_lines = sources[path].split("\n")
+        visible = visible_intervals.get(path, ())
+        nearby_lines = {
+            line
+            for start, end in editable
+            for line in (*range(start - margin, start), *range(end + 1, end + margin + 1))
+            if any(first <= line <= last for first, last in visible)
+            and not any(first <= line <= last for first, last in editable)
+            and 1 <= line <= len(source_lines)
+        }
+        spans: list[tuple[int, int]] = []
+        for line in sorted(nearby_lines):
+            if spans and line == spans[-1][1] + 1:
+                spans[-1] = (spans[-1][0], line)
+            else:
+                spans.append((line, line))
+        for start, end in spans:
+            code = "\n".join(source_lines[start - 1:end])
+            if not code.strip():
+                continue
+            excerpt = f"### {path} (lines {start}–{end})\n{code}"
+            if len(excerpt) + 2 <= remaining_characters:
+                excerpts.append(excerpt)
+                remaining_characters -= len(excerpt) + 2
+    return "\n\n".join(excerpts)
+
+
 def _line_wrap_content(
     source: str,
     intervals: Sequence[tuple[int, int]],
