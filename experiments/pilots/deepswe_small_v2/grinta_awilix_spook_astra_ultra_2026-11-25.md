@@ -19,3 +19,5 @@ The submitted patch passed 23/24 issue tests and 162/162 regressions. The score 
 The prepared image added the verification prompt from Grinta commit 960926d79 to the November 28 image. The saved trajectory contains the new guidance. Grinta received seven complete replies and recorded 215,963 processed tokens in about 3 minutes 12 seconds. It ended with an implementation sketch and an offer to continue. The exported patch changed only the generated CTRF report, with no implementation edits or terminal checks recorded in the trajectory.
 
 DeepSWE scored the patch unresolved at 0/24 issue tests and 162/162 regressions. The November 28 run scored 23/24 issue tests under the prior prompt. One attempt with each prompt cannot establish that the wording caused the difference. Local evidence is under artifacts/grinta-awilix-spook-astra-ultra-2026-11-29-verification/.
+
+Future Spook Astra benchmark runs use xhigh by default. The local Awilix setup is under artifacts/grinta-awilix-spook-astra-xhigh-2026-11-29/. Its offline preparation check passed against the pinned baseline with the updated prompt. No new model request was made to check the configuration.
