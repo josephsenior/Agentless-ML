@@ -18,6 +18,7 @@ from agentless_ml.shared_task import load_shared_task
 from agentless_ml.validation import RegressionTest
 from agentless_ml.workflow import FixedWorkflowController
 from agentless_ml.workflow.bedrock import BedrockResponses
+from agentless_ml.workflow.replay import SavedLocalizationResponses
 from agentless_ml.workflow.spook import DEFAULT_SPOOK_MODEL, SpookResponses
 from agentless_ml.workflow.subscription import SubscriptionResponses
 
@@ -35,6 +36,10 @@ def main():
     parser.add_argument("--grinta-root", type=Path, help="Required for --provider chatgpt-plan")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--model")
+    parser.add_argument(
+        "--reuse-localization", action="append", nargs=2, metavar=("TASK_ID", "RUN_DIRECTORY"),
+        default=[], help="Reuse a task's saved regression selection and localization replies",
+    )
     parser.add_argument("--reasoning", default="xhigh",
                         choices=("low", "medium", "high", "xhigh"))
     args = parser.parse_args()
@@ -57,6 +62,9 @@ def main():
             )
     except ValueError as exc:
         parser.error(str(exc))
+    replay_sources = {task_id: Path(path) for task_id, path in args.reuse_localization}
+    if len(replay_sources) != len(args.reuse_localization) or not replay_sources.keys() <= set(args.tasks):
+        parser.error("--reuse-localization requires a unique task listed in --tasks")
     args.output.mkdir(parents=True, exist_ok=False)
     prepared = {}
     for task_id in args.tasks:
@@ -69,7 +77,16 @@ def main():
         source = args.repositories / task_id
         if not source.is_dir():
             raise ValueError(f"missing checkout for {task_id}")
-        prepared[task_id] = (record, task, registration, command, source)
+        task_provider = provider
+        if task_id in replay_sources:
+            try:
+                task_provider = SavedLocalizationResponses(
+                    provider, replay_sources[task_id], task,
+                    record["environment"]["effective_image_id"],
+                )
+            except (ValueError, OSError) as exc:
+                parser.error(str(exc))
+        prepared[task_id] = (record, task, registration, command, source, task_provider)
 
     plan = {
         "task_ids": args.tasks, "model": model, "reasoning": args.reasoning,
@@ -82,13 +99,16 @@ def main():
         "time_limit_seconds_per_task": 7200,
         "queue_policy": "Docker queue waiting counts toward the task deadline except initial baseline preparation. Scoring occurs after export.",
         "scope": "Agentless-only development batch",
+        "saved_localization_runs": {
+            task_id: str(path.resolve()) for task_id, path in replay_sources.items()
+        },
     }
     (args.output / "plan.json").write_text(json.dumps(plan, indent=2), encoding="utf-8")
     docker_gate = threading.Lock()
     results = []
 
     def run_task(task_id):
-        record, task, registration, command, source = prepared[task_id]
+        record, task, registration, command, source, task_provider = prepared[task_id]
         directory = args.output / task_id
         directory.mkdir()
         budget = AttemptBudget.pilot()
@@ -138,7 +158,7 @@ def main():
             )
             print(f"{task_id}: starting baseline and fixed workflow", flush=True)
             output = workflow.run_live(
-                provider, repair_samples=4, edit_samples=1,
+                task_provider, repair_samples=4, edit_samples=1,
                 repair_concurrency=4, budget=budget,
             )
             result.update(status="prediction_exported",
@@ -178,6 +198,11 @@ def main():
             result["completed_model_responses"] = sum(
                 len(list(path.glob("*/response.json"))) for path in runs
             )
+            if task_id in replay_sources:
+                result["replayed_model_responses"] = task_provider.replayed
+                result["completed_live_model_responses"] = (
+                    result["completed_model_responses"] - task_provider.replayed
+                )
             (directory / "result.json").write_text(
                 json.dumps(result, indent=2), encoding="utf-8"
             )

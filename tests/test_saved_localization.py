@@ -1,0 +1,54 @@
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from agentless_ml.workflow.replay import SavedLocalizationResponses
+
+
+class FakeModel:
+    provider_name = "spook"
+    model = "gpt-6-astra"
+    settings = {"model": model, "reasoning": "xhigh"}
+
+    def complete(self, prompt, *, remaining_seconds):
+        return {"prompt": prompt, "remaining_seconds": remaining_seconds}
+
+
+def write_json(path, content):
+    path.write_text(json.dumps(content), encoding="utf-8")
+
+
+def test_saved_localization_checks_prompts_and_delegates_only_repairs(tmp_path):
+    identity = {
+        "instance_id": "task", "base_commit": "pinned",
+        "benchmark_revision": "revision", "problem_statement": "description",
+    }
+    task = SimpleNamespace(**identity)
+    provider = FakeModel()
+    write_json(tmp_path / "task.json", {**identity, "container_digest": "image"})
+    stages = ("regression-selection", "file-localization", "symbol-localization", "edit-localization")
+    for number, stage in enumerate(stages, 1):
+        call = tmp_path / "model-calls" / str(number)
+        call.mkdir(parents=True)
+        write_json(call / "request.json", {
+            "stage": stage, "prompt": stage, "provider_settings": provider.settings,
+        })
+        write_json(call / "response.json", {
+            "text": "" if number == 1 else stage,
+            "model": provider.model, "usage": {"input_tokens": 3, "output_tokens": 1},
+        })
+
+    with pytest.raises(ValueError, match="environment differs"):
+        SavedLocalizationResponses(provider, tmp_path, task, "wrong-image")
+    replay = SavedLocalizationResponses(provider, tmp_path, task, "image")
+    assert replay.complete("changed regression inventory")["replayed_prompt_matches"] is False
+    with pytest.raises(ValueError, match="Saved file-localization prompt differs"):
+        replay.complete("changed files")
+    for stage in stages[1:]:
+        saved = replay.complete(stage)
+        assert saved["text"] == stage and saved["replayed_prompt_matches"] is True
+    assert replay.replayed == 4
+    assert replay.complete("new repair", remaining_seconds=10) == {
+        "prompt": "new repair", "remaining_seconds": 10,
+    }

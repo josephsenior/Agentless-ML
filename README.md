@@ -86,6 +86,10 @@ can select the ChatGPT plan or Bedrock with --provider. For a single shared
 task, use --live for Spook, --live-subscription for the ChatGPT plan, or
 --live-bedrock for Bedrock.
 
+Repeat --reuse-localization TASK_ID RUN_DIRECTORY in a batch to reuse each
+specified run's saved regression-selection and localization replies. Repairs
+are generated live and scored in a fresh run.
+
 Framework tests do not need model credentials or hidden benchmark data.
 Some checks require an optional local toolchain and are skipped when it is
 unavailable. Actual benchmark runs need separately prepared repositories,

@@ -1,5 +1,7 @@
 """Recorded edit-line localization within the source shown after symbol selection."""
 
+import re
+
 from agentless_ml.localization.locations import extract_code_blocks
 
 
@@ -18,6 +20,7 @@ def render_edit_localization_prompt(
 
 def parse_edit_locations(response: str, visible_intervals) -> dict[str, list[str]]:
     """Reject malformed or unseen targets instead of silently broadening context."""
+    response = re.sub(r"(?m)^(```)text[ \t]*\r?$", r"\1", response)
     result: dict[str, list[str]] = {}
     current = None
     for block in extract_code_blocks(response):

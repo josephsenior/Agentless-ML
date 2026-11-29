@@ -87,3 +87,13 @@ def test_edit_lines_narrow_large_symbol_context():
     )
     assert fine["a.py"] == [(30, 50)]
     assert len(context.splitlines()) < 30
+
+
+def test_text_fence_preserves_path_and_line_checks():
+    intervals = {"a.py": [(1, 3)]}
+    response = "```text\na.py\nline: 2\n```"
+    assert parse_edit_locations(response, intervals) == {"a.py": ["line: 2"]}
+    with pytest.raises(ValueError, match="edit location was not shown"):
+        parse_edit_locations(response.replace("line: 2", "line: 4"), intervals)
+    with pytest.raises(ValueError, match="invalid edit location"):
+        parse_edit_locations(response.replace("```text", "```python"), intervals)

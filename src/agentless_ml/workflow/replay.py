@@ -1,0 +1,54 @@
+"""Reuse the complete pre-repair prefix of a saved live batch run."""
+
+import json
+
+
+class SavedLocalizationResponses:
+    """Use saved answers in order, then delegate repair requests to the live provider."""
+
+    _stages = ("regression-selection", "file-localization", "symbol-localization", "edit-localization")
+
+    def __init__(self, provider, run_directory, task, effective_image_id):
+        self._provider = provider
+        self.provider_name = provider.provider_name
+        self.model = provider.model
+        self.settings = provider.settings
+        self.replayed = 0
+        run_directory = run_directory.resolve()
+        saved_task = json.loads((run_directory / "task.json").read_bytes())
+        expected = {
+            "instance_id": task.instance_id,
+            "base_commit": task.base_commit,
+            "benchmark_revision": task.benchmark_revision,
+            "container_digest": effective_image_id,
+            "problem_statement": task.problem_statement,
+        }
+        if any(saved_task.get(key) != value for key, value in expected.items()):
+            raise ValueError(f"Saved localization task or environment differs: {run_directory}")
+
+        self._calls = []
+        for number, stage in enumerate(self._stages, 1):
+            call = run_directory / "model-calls" / str(number)
+            request = json.loads((call / "request.json").read_bytes())
+            response = json.loads((call / "response.json").read_bytes())
+            if (
+                request.get("stage") != stage
+                or request.get("provider_settings") != self.settings
+                or response.get("model") != self.model
+                or not isinstance(request.get("prompt"), str)
+                or not isinstance(response.get("text"), str)
+            ):
+                raise ValueError(f"Saved {stage} reply does not match this run: {call}")
+            self._calls.append((stage, request["prompt"], response, call))
+
+    def complete(self, prompt, *, remaining_seconds=None):
+        if self.replayed == len(self._calls):
+            return self._provider.complete(prompt, remaining_seconds=remaining_seconds)
+
+        stage, saved_prompt, response, call = self._calls[self.replayed]
+        same_prompt = prompt == saved_prompt
+        # An empty exclusion list selects every passing test in the fresh report.
+        if not same_prompt and not (stage == "regression-selection" and not response["text"].strip()):
+            raise ValueError(f"Saved {stage} prompt differs from the current prompt")
+        self.replayed += 1
+        return {**response, "replayed_from": str(call), "replayed_prompt_matches": same_prompt}
