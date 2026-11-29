@@ -47,8 +47,13 @@ class SavedLocalizationResponses:
 
         stage, saved_prompt, response, call = self._calls[self.replayed]
         same_prompt = prompt == saved_prompt
-        # An empty exclusion list selects every passing test in the fresh report.
-        if not same_prompt and not (stage == "regression-selection" and not response["text"].strip()):
-            raise ValueError(f"Saved {stage} prompt differs from the current prompt")
+        if not same_prompt:
+            if stage != "regression-selection" or (
+                response["text"].strip()
+                and sorted(prompt.splitlines()) != sorted(saved_prompt.splitlines())
+            ):
+                raise ValueError(f"Saved {stage} prompt differs from the current prompt")
+            # Public tests may finish in a different order. An empty exclusion
+            # list is also valid against any fresh passing-test inventory.
         self.replayed += 1
         return {**response, "replayed_from": str(call), "replayed_prompt_matches": same_prompt}

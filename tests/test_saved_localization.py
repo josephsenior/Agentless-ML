@@ -52,3 +52,14 @@ def test_saved_localization_checks_prompts_and_delegates_only_repairs(tmp_path):
     assert replay.complete("new repair", remaining_seconds=10) == {
         "prompt": "new repair", "remaining_seconds": 10,
     }
+
+    first_call = tmp_path / "model-calls" / "1"
+    write_json(first_call / "request.json", {
+        "stage": "regression-selection", "prompt": "Passing tests\ncheck-a\ncheck-b",
+        "provider_settings": provider.settings,
+    })
+    write_json(first_call / "response.json", {"text": "check-a", "model": provider.model})
+    replay = SavedLocalizationResponses(provider, tmp_path, task, "image")
+    with pytest.raises(ValueError, match="Saved regression-selection prompt differs"):
+        replay.complete("Passing tests\ncheck-a\ncheck-c")
+    assert replay.complete("Passing tests\ncheck-b\ncheck-a")["text"] == "check-a"
