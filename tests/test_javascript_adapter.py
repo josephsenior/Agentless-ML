@@ -20,6 +20,24 @@ SOURCE = (Path(__file__).parent / "fixtures/javascript/structure.ts").read_text(
 )
 
 
+@pytest.mark.parametrize("path", ["import-types.ts", "import-types.tsx"])
+def test_inline_import_types_support_generics_arrays_and_indexed_access(path):
+    adapter = get_language_adapter("typescript")
+    source = (
+        "type Generic = import('./types.js').Box<string>;\n"
+        "type ArrayOfItems = readonly import('./types.js').Item[];\n"
+        "// candidate comment\n"
+        "type Attributes = import('./types.js').Item['attributes'];\n"
+    )
+
+    node = adapter.parse_file(path, source)
+    assert [symbol.name for symbol in node.symbols] == ["Generic", "ArrayOfItems", "Attributes"]
+    assert adapter.strip_comments(source, path=path) == source.replace("// candidate comment\n", "")
+
+    with pytest.raises(ValueError, match="syntax error"):
+        adapter.strip_comments("type Broken = import('./types.js').Item[;", path=path)
+
+
 def test_typescript_declarations_and_lexical_children():
     node = get_language_adapter("typescript").parse_file("structure.ts", SOURCE)
     symbols = {s.name: s for s in node.symbols}

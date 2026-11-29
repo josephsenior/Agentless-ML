@@ -52,7 +52,12 @@ and mainstream agents, before broader runs or V2. The
 
 ## Getting started
 
-Python 3.11 or newer is required. With [uv](https://docs.astral.sh/uv/):
+Python 3.11 or newer is required. A fresh install also needs Git and a C
+compiler to build the pinned TypeScript grammar. On Windows, use Visual Studio
+Build Tools with the Desktop development with C++ workload. The pinned grammar
+supports inline import types that the released grammar rejects.
+
+With [uv](https://docs.astral.sh/uv/):
 
 ```bash
 git clone https://github.com/josephsenior/Agentless-ML.git
