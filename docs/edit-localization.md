@@ -21,6 +21,12 @@ the existing ten-line window around those lines, without line-number prefixes.
 That window can extend beyond the earlier symbol window; it is the resulting
 repair-context intervals, not just the selected lines, that bound patch edits.
 
+Symbol localization asks for existing declarations or source lines. When the
+repair adds code, the model should point to an existing location near the
+insertion. The repair stage can then write the new code using the selected lines.
+The [November workflow notes](history/agentless-repair-workflow-2026-11-30.md)
+explain why this instruction was added and how it was checked.
+
 ## Choices and limits
 
 The new field is optional so existing recorded fixtures and benchmark smoke

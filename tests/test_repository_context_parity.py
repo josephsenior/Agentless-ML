@@ -58,14 +58,18 @@ def test_file_localization_prompt_matches_published_agentless() -> None:
     assert actual == fixture["file_localization_prompt"]
 
 
-def test_symbol_localization_prompt_matches_published_agentless() -> None:
+def test_python_symbol_prompt_keeps_published_template_with_explicit_fence_instruction() -> None:
     fixture = load_fixture()
     capture = fixture["capture"]
     actual = render_symbol_localization_prompt(
         capture["problem_statement"],
         {capture["selected_file"]: fixture["selected_source"]},
     )
-    assert actual == fixture["symbol_localization_prompt"]
+    # aeec64e made the existing fenced example explicit in the instructions.
+    assert actual == fixture["symbol_localization_prompt"].replace(
+        "Return just the locations.",
+        "Return just the locations inside an unlabelled fenced code block, as shown above.",
+    )
 
 
 def test_tree_renderer_excludes_tests_and_non_python_files() -> None:

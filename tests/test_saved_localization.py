@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from agentless_ml.localization.context import SYMBOL_INSERTION_GUIDANCE
 from agentless_ml.workflow.replay import SavedLocalizationResponses
 
 
@@ -45,9 +46,13 @@ def test_saved_localization_checks_prompts_and_delegates_only_repairs(tmp_path):
     assert replay.complete("changed regression inventory")["replayed_prompt_matches"] is False
     with pytest.raises(ValueError, match="Saved file-localization prompt differs"):
         replay.complete("changed files")
-    for stage in stages[1:]:
-        saved = replay.complete(stage)
-        assert saved["text"] == stage and saved["replayed_prompt_matches"] is True
+    assert replay.complete("file-localization")["replayed_prompt_matches"] is True
+    with pytest.raises(ValueError, match="Saved symbol-localization prompt differs"):
+        replay.complete("different symbol context")
+    saved = replay.complete(f"symbol-localization\n\n{SYMBOL_INSERTION_GUIDANCE}\n")
+    assert saved["text"] == "symbol-localization"
+    assert saved["replayed_prompt_matches"] is False
+    assert replay.complete("edit-localization")["replayed_prompt_matches"] is True
     assert replay.replayed == 4
     assert replay.complete("new repair", remaining_seconds=10) == {
         "prompt": "new repair", "remaining_seconds": 10,

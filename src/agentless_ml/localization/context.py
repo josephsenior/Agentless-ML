@@ -116,6 +116,12 @@ def render_file_localization_prompt(
     ).strip()
 
 
+SYMBOL_INSERTION_GUIDANCE = (
+    "Return locations that already exist in the selected files. If the fix adds "
+    "code, point to an existing declaration or source line near where it belongs."
+)
+
+
 def render_symbol_localization_prompt(
     problem_statement: str,
     ordered_files: Mapping[str, str],
@@ -126,6 +132,7 @@ def render_symbol_localization_prompt(
     total_lines: int = 30,
     prefix_lines: int = 10,
     suffix_lines: int = 10,
+    guide_insertions: bool = False,
 ) -> str:
     default_parser = adapter or PythonAdapter()
     blocks = []
@@ -160,7 +167,10 @@ def render_symbol_localization_prompt(
                 "write its repository-relative path followed by one location per line "
                 "(for example, function: name, class: Name, or line: N)."
             )
-    return template.format(
+    prompt = template.format(
         problem_statement=problem_statement,
         file_contents="".join(blocks),
     )
+    if guide_insertions:
+        prompt = f"{prompt}\n\n{SYMBOL_INSERTION_GUIDANCE}\n"
+    return prompt

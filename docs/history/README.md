@@ -17,6 +17,7 @@ here does not change the recorded test outcomes.
 
 | Investigation | Records |
 | --- | --- |
+| Agentless repair workflow, November 2026 | [Prompt, parser and replay decisions](agentless-repair-workflow-2026-11-30.md) |
 | DeepSWE survey and runner setup | [Integration checkpoints](deepswe-integration-log.md), [initial survey](deepswe-survey-2026-09-28.md), [runner review](deepswe-runner-review-2026-10-04.md), [scratch and swap](deepswe-scratch-swap-2026-10-12.md) |
 | Numba runtime | [Earlier full attempts](deepswe-numba-full-attempt-2026-10-08.md), [compilation diagnostic](deepswe-numba-compilation-diagnostic-2026-10-13.md), [completed three-hour attempt](deepswe-numba-three-hour-attempt-2026-10-17.md) |
 | Wazero and KGateway resources | [Wazero memory](wazero-memory-diagnostic-2026-10-05.md), [short diagnostic](wazero-short-diagnostic-2026-10-11.md), [KGateway disk scratch](deepswe-kgateway-8gib-tmpfs-full-2026-10-12.md) |

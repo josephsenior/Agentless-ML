@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+from agentless_ml.localization.context import SYMBOL_INSERTION_GUIDANCE
 from test_fixed_workflow import FakeRunner, controller, responses
 from test_fixed_workflow import source as source_fixture
 
@@ -47,6 +48,10 @@ def test_live_workflow_reports_content_and_processed_usage_separately(tmp_path, 
     assert 0 < evidence["used_tokens"] < 1000000
     assert evidence["token_accounting"] == "once_only_context"
     assert "return a + b" in result.prediction.model_patch
+    symbol_request = json.loads(
+        (Path(result.artifact_directory) / "model-calls/2/request.json").read_text()
+    )
+    assert SYMBOL_INSERTION_GUIDANCE in symbol_request["prompt"]
 
 
 def test_live_regression_selection_accepts_empty_answer_and_records_usage(

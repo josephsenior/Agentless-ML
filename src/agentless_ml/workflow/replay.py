@@ -2,6 +2,8 @@
 
 import json
 
+from agentless_ml.localization.context import SYMBOL_INSERTION_GUIDANCE
+
 
 class SavedLocalizationResponses:
     """Use saved answers in order, then delegate repair requests to the live provider."""
@@ -47,7 +49,10 @@ class SavedLocalizationResponses:
 
         stage, saved_prompt, response, call = self._calls[self.replayed]
         same_prompt = prompt == saved_prompt
-        if not same_prompt:
+        added_guidance_only = stage == "symbol-localization" and prompt == (
+            f"{saved_prompt}\n\n{SYMBOL_INSERTION_GUIDANCE}\n"
+        )
+        if not same_prompt and not added_guidance_only:
             if stage != "regression-selection" or (
                 response["text"].strip()
                 and sorted(prompt.splitlines()) != sorted(saved_prompt.splitlines())

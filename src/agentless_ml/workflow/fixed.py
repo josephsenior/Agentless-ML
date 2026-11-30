@@ -799,6 +799,7 @@ class FixedWorkflowController:
                     self.task.problem_statement,
                     sources,
                     file_adapters=selected_adapters,
+                    guide_insertions=True,
                 )
                 if response_provider is not None:
                     responses = replace(

@@ -1,0 +1,44 @@
+# Agentless-ML repair workflow changes, November 2026
+
+These notes record what prompted the changes and what the saved runs established.
+The live runs are development evidence. Changes in model output, provider and
+code revision limit comparisons between runs.
+
+| Change | Why we made it and what we checked |
+| --- | --- |
+| Nearby read-only source in repair prompts (97d8289) | Mobly's edit-localization prompt showed the existing call to `self.exec_one_test(...)`. It landed between two editable windows and disappeared at repair time. The repair prompt now carries up to 4,000 characters of nearby source already shown during localization. A replay restored the call with identical edit ranges. The fresh Mobly run improved from 36/79 to 76/79 and passed 808/808 regressions. Kysely resolved at 254/254 and 22/22 in a fresh run, where its selected patch avoided the previous bad import. These result changes cannot be attributed to the prompt change alone. |
+| TypeScript grammar for inline import types (7b0ae64, e17e9a9) | Tree-sitter rejected valid TypeScript while preparing three DynamoDB Toolbox candidates for voting. TypeScript accepted all the files and a small example isolated the grammar gap. The pinned grammar accepts the original edits. All three then reached DeepSWE scoring and got 0/31 issue tests and 1,267/1,267 regressions. An out-of-range fourth candidate stayed rejected. |
+| Spook provider and empty replies (bf2c88d, f5176fa) | The Spook adapter uses Chat Completions and defaults to GPT-6 Astra xhigh for live Agentless runs. Spook can omit visible text when a reply contains only reasoning. We preserve that as an empty answer and let the stage decide whether it is valid. Regression selection can legitimately exclude nothing. |
+| Edit-location fences and saved replies (79d7357, a7ac447) | cattrs, Ink and OXVG returned valid paths and lines in fences labeled `text`. Accepting that label preserves the original location checks. Saved regression and localization replies can be reused before live repair. The replay also accepts a change in test report order when the passing-test inventory is identical. |
+| Streaming diagnostics | The non-streaming cattrs repair requests timed out. A single saved prompt streamed to completion in 6 min 31 sec. Its reply included two create blocks for the same file, so the existing atomic edit check correctly rejected it. We used streaming again in the True Myth diagnostic. Streaming was scoped to the diagnostics. |
+
+## Symbol localization for additions
+
+True Myth asked for new collection operations. Astra selected relevant files,
+then returned intended API names such as `sequence` as symbol locations.
+Those names did not exist in the pinned revision. Stripping the `text` fence
+label left zero resolved locations. The attempt stopped before requesting a
+repair, and has no DeepSWE score.
+
+The fixed controller now asks the model to point to an existing declaration or
+source line near any proposed addition. This instruction applies across
+languages and to different kinds of additions. The existing location checks,
+stage order and edit permissions still apply. The published Python parity
+fixture keeps its original wording. The parity test accounts for the earlier
+explicit fence instruction (aeec64e). Saved localization responses can be reused
+when the only symbol-prompt difference is this exact instruction. The artifacts
+flag that prompt difference.
+
+The original True Myth result is retained. Local evidence is in
+`artifacts/agentless-spook-streaming-true-myth-2026-11-29/`. The isolated live
+checks of the new wording are saved in
+`artifacts/symbol-localization-insertion-guidance-2026-11-30/`.
+
+
+The two isolated checks used GPT-6 Astra xhigh over Spook streaming. We supplied
+the selected files from the pinned repositories and ran only symbol localization.
+For CSS Tree, an addition task, the model selected the existing `Lexer` class.
+For Textual, a change to existing behavior, it selected `RichLog`,
+`DeferredRender`, and `Log`. The resolver accepted those locations. We did not
+generate patches, score either task, or compare the old and new wording on the
+same tasks.
