@@ -15,7 +15,10 @@ from agentless_ml.workflow import FixedWorkflowController, RecordedStageResponse
 
 FILES = {
     "go.mod": "module example.invalid/counter\n\ngo 1.20\n",
-    "counter.go": "package counter\n\ntype Counter struct { Value int }\nconst Scale = 2\n",
+    "counter.go": "package counter\n\ntype Counter struct { ScaleProvider; Value int }\nconst Scale = 2\n",
+    "profile.go": "package counter\n\ntype ScaleProvider struct { Extra }\n",
+    "profile_methods.go": "package counter\n\nfunc (p ScaleProvider) Factor() int { return 3 }\n",
+    "extra.go": "package counter\n\ntype Extra int\n",
     "methods.go": (
         "package counter\n\nfunc (c *Counter) Add(v int) int {\n"
         "    c.Value -= v\n    return c.Value * Scale\n}\n"
@@ -67,7 +70,11 @@ def _responses():
         symbol_localization=(
             "```\nmethods.go\nmethod: Counter.Add\ncounter.go\nconstant: Scale\n```"
         ),
-        repairs=("malformed", repair("*"), repair("+")),
+        repairs=(
+            "malformed", repair("*"), repair("+"),
+            "```go\n### profile.go\n<<<<<<< SEARCH\ntype ScaleProvider struct { Extra }\n"
+            "=======\ntype ScaleProvider struct {}\n>>>>>>> REPLACE\n```",
+        ),
     )
 
 
@@ -160,6 +167,7 @@ def _run(tmp_path, runner):
         "repair_error",
         "validated",
         "validated",
+        "repair_error",
     ]
     assert [
         a.candidate.validation[0].status for a in result.attempts if a.candidate
@@ -174,7 +182,14 @@ def _run(tmp_path, runner):
         assert (source / name).read_bytes() == content.encode()
     assert not list((tmp_path / "workspaces").iterdir())
     artifacts = Path(result.artifact_directory)
-    assert "```go" in (artifacts / "prompts/repair.txt").read_text()
+    prompt = (artifacts / "prompts/repair.txt").read_text(encoding="utf-8")
+    assert "```go" in prompt
+    editable, reference = prompt.split("--- BEGIN REFERENCE ---", 1)
+    assert "func (p ScaleProvider) Factor()" in reference
+    assert "type ScaleProvider struct { Extra }" in reference
+    assert "profile.go" not in editable
+    assert "type Extra int" not in reference
+    assert result.attempts[-1].message == "edited file is not visible: profile.go"
     assert (
         "counter_test.go"
         not in (artifacts / "prompts/file-localization.txt").read_text()

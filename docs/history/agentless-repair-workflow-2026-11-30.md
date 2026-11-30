@@ -71,3 +71,23 @@ repair excerpts. The fourth sample searched for fields from the same assumed
 implementation. No candidate reached validation and there was no DeepSWE score.
 
 Local artifacts are in `artifacts/agentless-spook-streaming-termenv-2026-11-30/`.
+
+
+### Read-only context for Go embeddings
+
+File localization showed `Profile.String` in the termenv declaration index, but
+Astra omitted `profile.go` from the selected files. The selected `Output` struct
+embeds `Profile`, so the repair context can follow an exact source relationship
+to find the declaration and its methods in the same package.
+
+The lookup starts from embeddings visible in the editable excerpt and follows
+one step. It uses pinned repository source and skips ambiguous names. The
+reference excerpts have a 4,000-character limit. This first implementation
+covers unqualified Go embeddings. The additional paths are available only as
+read-only references.
+
+An offline replay restored `Profile.String` without changing the termenv edit
+ranges. A recorded Go controller test checks a method declared in a separate
+file and rejects a patch that tries to edit a reference-only file. No new model
+request or DeepSWE score was involved in these checks. The rebuilt prompt is
+saved in `artifacts/termenv-related-declarations-replay-2026-11-30/`.
