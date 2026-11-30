@@ -29,3 +29,29 @@ The xhigh rerun used prompt revision 960926d79, verified in the trajectory. Grin
 ## Shorter verification prompt rerun
 
 The same Spook Astra xhigh setup used Grinta prompt revision b12bb6d44, verified in the saved trajectory. Grinta finished after 11 completed model replies and 477,041 processed tokens in about five minutes. It edited error and resolver code, then sent a final response identifying container initialization as the next step. The trajectory contains no terminal test call. The pinned verifier reported incompatible initializer types in the resolver interfaces and scored the patch unresolved at 0/24 issue tests and 49/162 regressions. The shorter prompt did not prevent early completion in this run. Evidence is under artifacts/grinta-awilix-spook-astra-xhigh-2026-11-29-general-verification/.
+
+
+## November 30 rerun with Agent-mode task-state enforcement
+
+The new run used GPT-6 Astra xhigh through SpookAPI with the verified enforcement
+and serialization changes through Grinta revision f53dc80df. It passed the pinned
+public baseline, edited the container initialization code, added six focused
+tests, and completed a normal submission. The preceding general-verification
+Astra run had finished before editing container initialization or running tests.
+
+DeepSWE scored the submitted patch at **21/24 issue tests and 162/162
+regressions**, with reward 0. All three failures were error-message assertions.
+The thrown message said `has not been initialized`. The checks looked for the
+contiguous phrase `not initialized`, with `initialization failed` also accepted
+in the rollback case. The patch and verifier were scored as submitted.
+
+The relay recorded 115 complete replies in 66 minutes 33 seconds of active
+attempt time. It counted 323,248 tokens against the once-only budget and reported
+17,571,644 processed tokens, including 15,797,272 cached input tokens. These figures
+reflect provider-reported usage, and the run also recovered from transient
+provider errors.
+
+Local evidence is under
+`artifacts/grinta-awilix-spook-astra-xhigh-enforced-2026-11-30/`. The verifier
+used revision `0b9fabbb63b9104d678fe965e1632f2dd9eaa2ea`. Patch SHA-256
+`24fda394b3352200e5234dfb8b3da6aafebc6bb82c068e392d3512bd22ef62c0`.
