@@ -42,3 +42,20 @@ For Textual, a change to existing behavior, it selected `RichLog`,
 `DeferredRender`, and `Log`. The resolver accepted those locations. We did not
 generate patches, score either task, or compare the old and new wording on the
 same tasks.
+
+## True Myth retry
+
+We reran the same task with GPT-6 Astra xhigh and the same streaming launcher.
+The new symbol prompt produced existing locations including `MaybeImpl`,
+`ResultImpl`, and `TaskImpl`. Edit localization resolved, and all four repair
+requests completed. The prior run had stopped at symbol localization.
+
+Every repair was rejected for using a SEARCH block outside the writable
+`src/maybe.ts` ranges. The last writable window ended at line 1590. The first
+rejected block in each sample began at line 1591, 1594, or 1596. All four blocks
+were visible in the read-only reference section. This confirms progress through
+localization and identifies a separate repair-stage failure. The retry produced
+no patch for DeepSWE scoring.
+
+Local artifacts are in
+`artifacts/agentless-spook-streaming-true-myth-2026-11-30-insertion-guidance/`.
