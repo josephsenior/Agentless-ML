@@ -59,3 +59,15 @@ no patch for DeepSWE scoring.
 
 Local artifacts are in
 `artifacts/agentless-spook-streaming-true-myth-2026-11-30-insertion-guidance/`.
+
+## First termenv run
+
+The ANSI reset and truncation task passed localization. All four GPT-6 Astra
+xhigh repair streams completed. The first invalid block in each sample searched
+`output.go` for code that was absent from both the pinned file and the repair
+prompt. Three samples assumed an `Output.String` method. The pinned
+implementation instead defines `Profile.String` in `profile.go`, outside the
+repair excerpts. The fourth sample searched for fields from the same assumed
+implementation. No candidate reached validation and there was no DeepSWE score.
+
+Local artifacts are in `artifacts/agentless-spook-streaming-termenv-2026-11-30/`.
