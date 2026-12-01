@@ -303,3 +303,15 @@ factory from unselected files, then checked that an edit to one of those
 files was rejected. An offline rebuild of the Tomlkit repair prompt showed
 both constructor signatures and the exact calls used by `table()` and
 `inline_table()`. No new model calls were made on Tomlkit.
+
+The first live check used the previously untried
+`psd-tools-blend-range-api` task, GPT-6 Astra xhigh and Spook streaming.
+All four repair prompts included the read-only `Layer` constructor.
+Spook returned an error event for sample 1, incomplete streams for
+samples 2 and 3, and a timeout for sample 4. None of the repair replies
+completed, so there were no saved repairs to recover or score. This
+run confirmed prompt delivery on a fresh task. It did not measure the
+effect on repair quality.
+
+Local evidence is in
+`artifacts/agentless-spook-psd-tools-constructor-context-2026-12-01/`.
