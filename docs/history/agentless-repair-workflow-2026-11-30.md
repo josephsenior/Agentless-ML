@@ -315,3 +315,19 @@ effect on repair quality.
 
 Local evidence is in
 `artifacts/agentless-spook-psd-tools-constructor-context-2026-12-01/`.
+
+### Single Tomlkit repair with constructor context
+
+We replayed all four saved localization and regression-selection
+responses and sent one fresh repair request with GPT-6 Astra xhigh over
+Spook streaming. The writable ranges matched the previous repair-only
+run. The repair prompt included the `Table` and `InlineTable`
+constructors and both factory calls in its read-only section.
+
+Spook returned an error event after about 15 min 7 sec. There was no
+completed repair response, prediction or verifier score. No retry was
+made. The previous scored result of 18/60 issue checks and 964/964
+regression checks remains the latest scored Tomlkit evidence.
+
+Local artifacts are in
+`artifacts/tomlkit-constructor-single-repair-2026-12-01/`.
