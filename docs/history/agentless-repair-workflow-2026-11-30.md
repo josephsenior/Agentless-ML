@@ -114,3 +114,24 @@ still made similar assumptions about the source.
 
 Local artifacts are in
 `artifacts/agentless-spook-streaming-termenv-2026-12-01-embedded-context/`.
+
+### First live Tomlkit run
+
+We ran `tomlkit-toml-table-converters` at base revision
+`dd05eebc8ed9e30fc6c223088a5a450cb54c1cab` using GPT-6 Astra xhigh,
+Spook streaming and four parallel repair samples. This was the first live
+Agentless-ML run for the task in our local records. The public baseline
+passed all 964 cases.
+
+All eight model responses completed in 7 min 43 sec. The provider reported
+40,721 input tokens and 86,111 output tokens. The controller counted 42,291
+tokens under the once-only context budget.
+
+All four repairs contained a matching SEARCH block outside the lines
+authorized by edit localization. Three were rejected in `tomlkit/__init__.py`
+and one in `tomlkit/exceptions.py`. For example, edit localization selected
+the import area of `__init__.py`. The repair prompt also showed part of
+`__all__` in its read-only section, and several replies tried to edit entries
+from that section. No candidate was exported or scored.
+
+Local artifacts are in `artifacts/agentless-spook-streaming-tomlkit-2026-12-01/`.
