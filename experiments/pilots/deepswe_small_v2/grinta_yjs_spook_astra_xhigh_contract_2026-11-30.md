@@ -29,3 +29,23 @@ Local evidence is under
 `artifacts/grinta-yjs-spook-astra-xhigh-contract-2026-11-30/`. The host
 deadline record, workspace status and saved trace are in
 `attempt/host-deadline/`.
+
+
+## Host deadline fix
+
+The relay previously checked the attempt deadline while iterating provider
+events. A blocked HTTP read could prevent that loop from reaching the check.
+Grinta revision `9c5ceaae0` keeps the deadline check on the host control path
+while a worker handles provider I/O. Deadline expiry returns the normal
+`time_limit` failure so the launcher can save interrupted artifacts and remove
+its container.
+
+The corrected local Spook launcher is under
+`artifacts/grinta-spook-deadline-fixed/setup/` and imports the shared watchdog
+from the updated Grinta checkout. The historical Yjs launcher and outcome are
+retained. In an offline rehearsal with the same pinned Yjs setup, a mock
+provider blocked after a request started. A 15-second test budget produced
+`BudgetExceeded: time_limit`, saved interruption evidence, and removed the
+container. No inference request was sent. The real two-hour run was not
+retried. The offline rehearsal artifacts are in
+`artifacts/grinta-spook-deadline-fixed/offline-yjs-stall-test/`.
