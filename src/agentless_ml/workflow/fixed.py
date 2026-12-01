@@ -28,6 +28,7 @@ from agentless_ml.localization import (
 )
 from agentless_ml.localization.context import render_project_tree
 from agentless_ml.localization.related_declarations import (
+    render_python_constructor_declarations,
     render_python_export_declarations,
     render_related_declarations,
 )
@@ -774,6 +775,9 @@ class FixedWorkflowController:
                 # Keep the declaration metadata needed by the repair prompt.
                 go_declarations = tuple(file for file in declaration_index.files if file.language == "go")
                 python_declarations = tuple(file for file in declaration_index.files if file.language == "python")
+                python_constructors = render_python_constructor_declarations(
+                    self.task.problem_statement, python_declarations, index_sources
+                )
                 del index_sources, declaration_index
                 if response_provider is not None:
                     responses = replace(
@@ -860,7 +864,8 @@ class FixedWorkflowController:
                         lambda path: (visible_workspace.path / path).read_bytes().decode("utf-8-sig"),
                     )
                     exports = render_python_export_declarations(sources, spans, python_declarations)
-                    references = "\n\n".join(filter(None, (references, related, exports)))
+                    constructors = python_constructors if "python" in languages else ""
+                    references = "\n\n".join(filter(None, (references, related, constructors, exports)))
                     return build_repair_prompt(
                         self.task.problem_statement,
                         context,
@@ -868,6 +873,7 @@ class FixedWorkflowController:
                         mixed_languages=len(languages) > 1,
                         reference_declarations=references,
                         editable_intervals=spans if has_edit_localization else None,
+                        constructor_references=bool(constructors),
                     )
 
                 def fine_context_for(edit_locations, *, complete=True):

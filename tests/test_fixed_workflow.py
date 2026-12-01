@@ -1231,3 +1231,46 @@ def test_python_export_origin_stays_read_only_in_repair_prompt(tmp_path, source)
     assert "def key(" in reference
     assert result.attempts[0].status == "repair_error"
     assert result.attempts[1].status == "validated"
+
+
+def test_new_python_file_gets_read_only_constructor_and_factory(tmp_path, source):
+    repository, _ = source
+    package = repository / "pkg"
+    package.mkdir()
+    (package / "model.py").write_text(
+        "class Token:\n    def __init__(self, value, metadata):\n        self.value = value\n",
+        encoding="utf-8",
+    )
+    (package / "api.py").write_text(
+        "from .model import Token as BaseToken\n"
+        "def make_token(value):\n    return BaseToken(value, {})\n"
+        "def unrelated(BaseToken):\n    return BaseToken()\n",
+        encoding="utf-8",
+    )
+    git(repository, "add", ".")
+    git(repository, "commit", "-m", "constructor context fixture")
+    workflow = controller(tmp_path, (repository, git(repository, "rev-parse", "HEAD")), FakeRunner())
+    workflow.task = replace(workflow.task, problem_statement="Create a wrapper around Token.")
+    saved = responses()
+    edit_existing = (
+        "### pkg/model.py\n<<<<<<< SEARCH\n        self.value = value\n=======\n"
+        "        self.value = None\n>>>>>>> REPLACE"
+    )
+    create_wrapper = (
+        "### pkg/wrapper.py\n<<<<<<< SEARCH\n=======\n"
+        "from pkg.api import make_token\n>>>>>>> REPLACE"
+    )
+    result = workflow.run(replace(
+        saved, repairs=(),
+        edit_samples=(RecordedEditSample("```\ncalculator.py\nline: 2\n```", (edit_existing, create_wrapper)),),
+    ))
+    prompt = (Path(result.artifact_directory) / "localizations/0/repair.txt").read_text(encoding="utf-8")
+    editable, reference = prompt.split("--- BEGIN REFERENCE ---", 1)
+    assert "check its constructor arguments" in editable
+    assert "pkg/model.py" not in editable and "pkg/api.py" not in editable
+    assert "Token constructor: def __init__(self, value, metadata)" in reference
+    assert "def make_token(value)" in reference
+    assert "return BaseToken(value, {})" in reference
+    assert "unrelated" not in reference
+    assert result.attempts[0].status == "repair_error"
+    assert "pkg/wrapper.py" in result.prediction.model_patch

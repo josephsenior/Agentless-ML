@@ -281,3 +281,25 @@ and scored 0/60 and 0/964.
 
 Local evidence is in `artifacts/agentless-spook-tomlkit-repair-only-2026-12-01/`
 and `artifacts/agentless-spook-tomlkit-repair-only-recovery-2026-12-01/`.
+
+### Python constructors and direct factories in repair context
+
+Tomlkit's fresh repair used the correct import for `key`, then called
+`Table()` and `InlineTable()` without the required constructor arguments.
+The file index showed where both classes lived. The repair prompt showed
+the `table()` signature, but omitted both constructors and the
+`inline_table()` factory.
+
+When a Python repair has a class name from the issue that matches a unique
+indexed declaration, the controller can now include the explicit
+constructor and direct factory examples in read-only context. It follows
+unambiguous local imports and shows factories that end with a call to the
+class constructor. It considers up to eight class names and two factories
+per class within 4,000 characters. The controller does not resolve inherited
+constructors, runtime import redirects or indirect factory calls.
+
+A recorded fixture added a new module with the aid of a constructor and
+factory from unselected files, then checked that an edit to one of those
+files was rejected. An offline rebuild of the Tomlkit repair prompt showed
+both constructor signatures and the exact calls used by `table()` and
+`inline_table()`. No new model calls were made on Tomlkit.

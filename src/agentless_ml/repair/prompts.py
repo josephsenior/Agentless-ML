@@ -21,7 +21,7 @@ We are currently solving the following issue within our repository. Here is the 
 ```
 {content}
 ```
---- END FILE ---{edit_scope}{reference_section}
+--- END FILE ---{edit_scope}{constructor_guidance}{reference_section}
 
 Please first localize the bug based on the issue statement, and then generate *SEARCH/REPLACE* edits to fix the issue.
 
@@ -82,6 +82,7 @@ def build_repair_prompt(
     mixed_languages: bool = False,
     reference_declarations: str = "",
     editable_intervals: Mapping[str, Sequence[tuple[int, int]]] | None = None,
+    constructor_references: bool = False,
 ) -> str:
     """Build the fixed repair-stage prompt.
 
@@ -127,6 +128,11 @@ def build_repair_prompt(
         file_operation_instruction=FILE_OPERATION_INSTRUCTION,
         content=selected_context.rstrip(),
         edit_scope=edit_scope,
+        constructor_guidance=(
+            "\n\nWhen instantiating a referenced class, check its constructor arguments. "
+            "Use an existing factory shown below when it supplies the required arguments."
+            if constructor_references else ""
+        ),
         reference_section=(
             "\n\nThe following source excerpts are read-only reference material. They do not "
             "grant permission to edit additional files or lines.\n"

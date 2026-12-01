@@ -1,6 +1,7 @@
 """Resolve source relationships for bounded, read-only repair context."""
 
 import ast
+import re
 import symtable
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
@@ -134,6 +135,23 @@ def _module_imports(tree: ast.Module):
             pending.extend(ast.iter_child_nodes(node))
 
 
+def _direct_python_imports(tree, scope):
+    import_counts = Counter(
+        alias.asname or alias.name.split(".", 1)[0]
+        for statement in _module_imports(tree)
+        for alias in statement.names
+    )
+    if import_counts["*"]:
+        return {}
+    return {
+        name: (statement, alias)
+        for statement in tree.body if isinstance(statement, ast.ImportFrom)
+        for alias in statement.names
+        if (name := alias.asname or alias.name) != "*"
+        and import_counts[name] == 1 and not scope.lookup(name).is_assigned()
+    }
+
+
 def render_python_export_declarations(
     sources: Mapping[str, str],
     edit_intervals: Mapping[str, Sequence[tuple[int, int]]],
@@ -158,21 +176,9 @@ def render_python_export_declarations(
         except SyntaxError:
             continue
         names = _visible_exports(tree, edit_intervals[path])
-        import_counts = Counter(
-            alias.asname or alias.name.split(".", 1)[0]
-            for statement in _module_imports(tree)
-            for alias in statement.names
-        )
-        if import_counts["*"]:
-            continue
-        bindings: dict[str, tuple[ast.ImportFrom, ast.alias]] = {}
-        for statement in tree.body:
-            if isinstance(statement, ast.ImportFrom):
-                for alias in statement.names:
-                    bindings[alias.asname or alias.name] = statement, alias
-
+        bindings = _direct_python_imports(tree, scope)
         for name in names:
-            if name not in bindings or import_counts[name] != 1 or scope.lookup(name).is_assigned():
+            if name not in bindings:
                 continue
             statement, alias = bindings[name]
             module = python_from_module(path, statement)
@@ -195,4 +201,100 @@ def render_python_export_declarations(
                 excerpts.append(excerpt)
                 remaining -= len(excerpt) + 2
 
+    return "\n\n".join(excerpts)
+
+
+def render_python_constructor_declarations(
+    problem_statement: str,
+    python_files: Sequence[FileNode],
+    sources: Mapping[str, str],
+) -> str:
+    """Find named Python constructors and statically linked direct factories."""
+    names = tuple(dict.fromkeys(re.findall(r"\b[^\W\d]\w*\b", problem_statement)))
+    definitions: dict[str, list[str]] = {}
+    for file in python_files:
+        for symbol in file.symbols:
+            if symbol.kind == "class":
+                definitions.setdefault(symbol.name, []).append(file.path)
+    targets = {
+        name: definitions[name][0]
+        for name in names if len(definitions.get(name, ())) == 1
+    }
+    files_by_path = {file.path: file for file in python_files}
+    targets = dict([
+        (name, path) for name, path in targets.items()
+        if sum(symbol.qualified_name == name for symbol in files_by_path[path].symbols) == 1
+    ][:8])
+    if not targets:
+        return ""
+
+    constructors: dict[str, str] = {}
+    factories: dict[str, list[str]] = {name: [] for name in targets}
+    modules = Counter(python_module_name(file.path) for file in python_files)
+    class_name = re.compile(r"\b(?:" + "|".join(map(re.escape, targets)) + r")\b")
+    for file in python_files:
+        source = sources[file.path]
+        if not class_name.search(source):
+            continue
+        try:
+            tree = ast.parse(source, filename=file.path)
+            scope = symtable.symtable(source, file.path, "exec")
+        except SyntaxError:
+            continue
+        imports = _direct_python_imports(tree, scope)
+        local_targets = {name: name for name, path in targets.items() if path == file.path}
+        for local, (statement, alias) in imports.items():
+            if alias.name not in targets:
+                continue
+            module = python_from_module(file.path, statement)
+            if modules[module] == 1 and module == python_module_name(targets[alias.name]):
+                local_targets[local] = alias.name
+
+        for node in tree.body:
+            if isinstance(node, ast.ClassDef) and targets.get(node.name) == file.path:
+                methods = [
+                    method for method in node.body
+                    if isinstance(method, ast.FunctionDef) and method.name == "__init__"
+                ]
+                if len(methods) == 1:
+                    method = methods[0]
+                    constructors[node.name] = (
+                        f"### {file.path} (line {method.lineno})\n"
+                        f"{node.name} constructor: def __init__({ast.unparse(method.args)})"
+                    )
+            if (
+                not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                or node.name.startswith("_")
+                or not isinstance(last := node.body[-1], ast.Return)
+                or not isinstance(call := last.value, ast.Call)
+                or not isinstance(call.func, ast.Name)
+                or call.func.id not in local_targets
+            ):
+                continue
+            name = local_targets[call.func.id]
+            function_scope = next((
+                child for child in scope.get_children()
+                if child.get_name() == node.name and child.get_lineno() == node.lineno
+            ), None)
+            if (
+                function_scope is None
+                or call.func.id not in function_scope.get_identifiers()
+                or not function_scope.lookup(call.func.id).is_global()
+                or len(factories[name]) >= 2
+            ):
+                continue
+            prefix = "async def" if isinstance(node, ast.AsyncFunctionDef) else "def"
+            factories[name].append(
+                f"### {file.path} (lines {node.lineno}–{last.lineno})\n"
+                f"Factory for {name}: {prefix} {node.name}({ast.unparse(node.args)})\n"
+                f"    {ast.unparse(last)}"
+            )
+
+    excerpts = []
+    remaining = 4_000
+    for name in targets:
+        for excerpt in (constructors.get(name), *factories[name]):
+            if excerpt and len(excerpt) + 2 <= remaining:
+                excerpts.append(excerpt)
+                remaining -= len(excerpt) + 2
     return "\n\n".join(excerpts)
