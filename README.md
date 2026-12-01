@@ -80,11 +80,16 @@ python -m pip install -e '.[dev]'
 python -m pytest
 ```
 
-Live DeepSWE batches use Spook API with GPT-6 Astra at xhigh by default. Set
-SPOOK_API_KEY in the ignored root .env file or in your environment. Batch runs
-can select the ChatGPT plan or Bedrock with --provider. For a single shared
-task, use --live for Spook, --live-subscription for the ChatGPT plan, or
---live-bedrock for Bedrock.
+Live DeepSWE batches select OpenCode's `deepseek-v4.1-flash-free` by default.
+Agentless uses `OPENCODE_API_KEY` from the environment or the ignored root
+`.env`, with the local OpenCode credential as a fallback. OpenCode can
+restrict free-model requests to its own client. If the endpoint rejects
+the request, the run reports the error without switching models.
+
+Use `--provider spook`, `--provider chatgpt-plan`, or `--provider bedrock`
+to select another provider. For a single shared task, use `--live` or
+`--live-opencode` for OpenCode. The other flags are `--live-spook`,
+`--live-subscription`, and `--live-bedrock`.
 
 Repeat --reuse-localization TASK_ID RUN_DIRECTORY in a batch to reuse each
 specified run's saved regression-selection and localization replies. Repairs

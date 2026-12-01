@@ -18,6 +18,7 @@ from agentless_ml.shared_task import load_shared_task
 from agentless_ml.validation import RegressionTest
 from agentless_ml.workflow import FixedWorkflowController
 from agentless_ml.workflow.bedrock import BedrockResponses
+from agentless_ml.workflow.opencode import DEFAULT_OPENCODE_MODEL, OpenCodeResponses
 from agentless_ml.workflow.replay import SavedLocalizationResponses
 from agentless_ml.workflow.spook import DEFAULT_SPOOK_MODEL, SpookResponses
 from agentless_ml.workflow.subscription import SubscriptionResponses
@@ -30,8 +31,8 @@ def main():
     parser.add_argument("--tasks", nargs="+", required=True)
     parser.add_argument("--records-root", type=Path, required=True)
     parser.add_argument("--repositories", type=Path, required=True)
-    parser.add_argument("--provider", choices=("spook", "chatgpt-plan", "bedrock"), default="spook",
-                        help="Model provider (default: spook)")
+    parser.add_argument("--provider", choices=("opencode", "spook", "chatgpt-plan", "bedrock"), default="opencode",
+                        help="Model provider (default: opencode)")
     parser.add_argument("--bedrock-region", default="eu-west-3")
     parser.add_argument("--grinta-root", type=Path, help="Required for --provider chatgpt-plan")
     parser.add_argument("--output", type=Path, required=True)
@@ -40,24 +41,30 @@ def main():
         "--reuse-localization", action="append", nargs=2, metavar=("TASK_ID", "RUN_DIRECTORY"),
         default=[], help="Reuse a task's saved regression selection and localization replies",
     )
-    parser.add_argument("--reasoning", default="xhigh",
+    parser.add_argument("--reasoning",
                         choices=("low", "medium", "high", "xhigh"))
     args = parser.parse_args()
     if len(set(args.tasks)) != len(args.tasks):
         parser.error("task IDs must be unique")
-    model = args.model or (DEFAULT_SPOOK_MODEL if args.provider == "spook" else "gpt-6.2-sol")
+    default_models = {"opencode": DEFAULT_OPENCODE_MODEL, "spook": DEFAULT_SPOOK_MODEL}
+    model = args.model or default_models.get(args.provider, "gpt-6.2-sol")
+    reasoning = args.reasoning
+    if reasoning is None and args.provider != "opencode":
+        reasoning = "xhigh"
     try:
         if args.provider == "chatgpt-plan":
             if args.grinta_root is None:
                 parser.error("--provider chatgpt-plan requires --grinta-root")
-            provider = SubscriptionResponses(args.grinta_root, model=model, reasoning=args.reasoning)
+            provider = SubscriptionResponses(args.grinta_root, model=model, reasoning=reasoning)
         elif args.grinta_root is not None:
             parser.error("--grinta-root requires --provider chatgpt-plan")
+        elif args.provider == "opencode":
+            provider = OpenCodeResponses(model=model, reasoning=reasoning, env_file=ROOT / ".env")
         elif args.provider == "spook":
-            provider = SpookResponses(model=model, reasoning=args.reasoning, env_file=ROOT / ".env")
+            provider = SpookResponses(model=model, reasoning=reasoning, env_file=ROOT / ".env")
         else:
             provider = BedrockResponses(
-                model=model, reasoning=args.reasoning, region=args.bedrock_region,
+                model=model, reasoning=reasoning, region=args.bedrock_region,
                 env_file=ROOT / ".env",
             )
     except ValueError as exc:
@@ -89,7 +96,7 @@ def main():
         prepared[task_id] = (record, task, registration, command, source, task_provider)
 
     plan = {
-        "task_ids": args.tasks, "model": model, "reasoning": args.reasoning,
+        "task_ids": args.tasks, "model": model, "reasoning": reasoning,
         "provider": provider.provider_name, "provider_settings": provider.settings,
         "revision": _revision(), "task_concurrency": len(args.tasks),
         "repair_concurrency_per_task": 4, "repair_samples": 4, "edit_samples": 1,

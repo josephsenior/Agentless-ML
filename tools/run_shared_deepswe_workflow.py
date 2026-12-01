@@ -139,7 +139,9 @@ def main(argv=None):
         help="Recorded response directory, never a model provider",
     )
     live = parser.add_mutually_exclusive_group()
-    live.add_argument("--live", "--live-spook", dest="live_spook",
+    live.add_argument("--live", "--live-opencode", dest="live_opencode",
+                      action="store_true", help="Use OpenCode DeepSeek V4.1 Flash Free")
+    live.add_argument("--live-spook",
                       action="store_true", help="Use Spook API")
     live.add_argument("--live-subscription", action="store_true",
                       help="Use ChatGPT plan allowance")
@@ -173,7 +175,7 @@ def main(argv=None):
     if args.inspect_start:
         print(json.dumps(manifest, indent=2, sort_keys=True))
         return 0
-    if args.live_spook or args.live_subscription or args.live_bedrock:
+    if args.live_opencode or args.live_spook or args.live_subscription or args.live_bedrock:
         if args.experiment or not args.repair_samples or args.repair_samples < 1:
             parser.error("Live mode requires positive --repair-samples and no --experiment")
         if args.live_subscription:
@@ -187,7 +189,18 @@ def main(argv=None):
         else:
             if args.grinta_root is not None:
                 parser.error("--grinta-root is only used for ChatGPT plan runs")
-            if args.live_spook:
+            if args.live_opencode:
+                from agentless_ml.workflow.opencode import DEFAULT_OPENCODE_MODEL, OpenCodeResponses
+
+                try:
+                    live_provider = OpenCodeResponses(
+                        model=args.model or DEFAULT_OPENCODE_MODEL,
+                        reasoning=args.reasoning,
+                        env_file=ROOT / ".env",
+                    )
+                except ValueError as exc:
+                    parser.error(str(exc))
+            elif args.live_spook:
                 from agentless_ml.workflow.spook import (
                     DEFAULT_SPOOK_MODEL, DEFAULT_SPOOK_REASONING, SpookResponses,
                 )
@@ -213,7 +226,7 @@ def main(argv=None):
     else:
         live_provider = None
         if args.experiment is None:
-            parser.error("--experiment, --live, --live-subscription, or --live-bedrock is required")
+            parser.error("--experiment or a live provider flag is required")
         experiment = json.loads((args.experiment / "experiment.json").read_bytes())
         if experiment["task_id"] != published.instance_id:
             raise ValueError("recorded responses belong to another task")
