@@ -97,3 +97,29 @@ def test_text_fence_preserves_path_and_line_checks():
         parse_edit_locations(response.replace("line: 2", "line: 4"), intervals)
     with pytest.raises(ValueError, match="invalid edit location"):
         parse_edit_locations(response.replace("```text", "```python"), intervals)
+
+
+def test_edit_windows_complete_only_short_declarations_already_shown():
+    path = "a.ts"
+    source = (
+        "const before = 0;\n\n"
+        "export function short() {\n"
+        "  const a = 1;\n  const b = 2;\n  const c = 3;\n  return a + b + c;\n}\n"
+        "export const untouched = 0;\n\n"
+        "export function long() {\n" + "  void 0;\n" * 30 + "}\n"
+    )
+    node = get_language_adapter("typescript").parse_file(path, source)
+    files, sources = {path: node}, {path: source}
+    context, intervals = construct_selected_context(
+        {path: ["line: 4", "line: 12"]}, files, sources, context_window=2,
+        declaration_visibility={path: [(1, len(source.splitlines()))]},
+    )
+    assert intervals[path] == [(2, 8), (10, 14)]
+    assert "return a + b + c;" in context
+    assert "untouched" not in context
+
+    _, clipped = construct_selected_context(
+        {path: ["line: 4"]}, files, sources, context_window=2,
+        declaration_visibility={path: [(1, 7)]},
+    )
+    assert clipped[path] == [(2, 6)]

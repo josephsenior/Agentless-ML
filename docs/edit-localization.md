@@ -21,6 +21,13 @@ the existing ten-line window around those lines, without line-number prefixes.
 That window can extend beyond the earlier symbol window; it is the resulting
 repair-context intervals, not just the selected lines, that bound patch edits.
 
+If a repair window cuts through a declaration of at most 25 lines, the
+controller includes the complete declaration when edit localization saw
+all of it. The check uses the original windows, so adding the rest of one
+declaration cannot pull in another declaration next to it. This changes
+the writable ranges for new runs. Saved-reply recovery still requires an
+exact match to the original ranges, including older fixed windows.
+
 The edit prompt asks for a separate anchor at each place that needs editing.
 For example, when a new public name needs an import and an export entry,
 select a line in both places. The repair prompt lists the writable ranges

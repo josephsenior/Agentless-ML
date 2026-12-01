@@ -12,7 +12,11 @@ from agentless_ml.adapters.languages import (  # pyright: ignore[reportMissingTy
 )
 from agentless_ml.schemas import FileNode  # pyright: ignore[reportMissingTypeStubs]
 
+from agentless_ml.localization.source_index import walk_symbols
+from agentless_ml.structure.resolution import merge_intervals
+
 DEFAULT_MAXIMUM_FILES = 10
+_MAX_COMPLETED_DECLARATION_LINES = 25
 
 
 class ResolvedLocations(Protocol):
@@ -356,6 +360,7 @@ def construct_selected_context(
     add_space: bool = False,
     sticky_scroll: bool = False,
     no_line_number: bool = True,
+    declaration_visibility: Mapping[str, Sequence[tuple[int, int]]] | None = None,
 ) -> tuple[str, dict[str, list[tuple[int, int]]]]:
     """Construct the focused multi-file source context used for repair."""
     context = ""
@@ -372,13 +377,38 @@ def construct_selected_context(
             fine_grained_only=fine_grained_only,
         )
         if resolved.is_valid:
+            intervals = list(resolved.context_intervals)
+            if declaration_visibility is not None:
+                intervals = _complete_visible_declarations(
+                    file_nodes[path], intervals, declaration_visibility.get(path, ())
+                )
             wrapped = _line_wrap_content(
                 sources[path],
-                resolved.context_intervals,
+                intervals,
                 add_space=add_space,
                 no_line_number=no_line_number,
                 sticky_scroll=sticky_scroll,
             )
             context += f"### {path}\n{wrapped}\n\n\n"
-            file_intervals[path] = list(resolved.context_intervals)
+            file_intervals[path] = intervals
     return context, file_intervals
+
+
+
+def _complete_visible_declarations(
+    file_node: FileNode,
+    intervals: list[tuple[int, int]],
+    visible: Sequence[tuple[int, int]],
+) -> list[tuple[int, int]]:
+    """Complete short declarations cut by the original windows, without cascading."""
+    additions = []
+    for symbol in walk_symbols(file_node.symbols):
+        start, end = symbol.start_line, symbol.end_line
+        if (
+            end - start + 1 <= _MAX_COMPLETED_DECLARATION_LINES
+            and any(first <= start and end <= last for first, last in visible)
+            and any(first <= end and start <= last for first, last in intervals)
+            and not any(first <= start and end <= last for first, last in intervals)
+        ):
+            additions.append((start, end))
+    return merge_intervals([*intervals, *additions]) if additions else intervals

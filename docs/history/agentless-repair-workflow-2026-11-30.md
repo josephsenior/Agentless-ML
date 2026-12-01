@@ -231,3 +231,28 @@ sample 2. Its patch hash and verifier result matched the earlier manual
 replay. The verifier still reported 0/60 issue checks and 0/964
 regression checks because of the saved patch's import error.
 Local evidence is in `artifacts/agentless-tomlkit-recovery-verified-2026-12-01/`.
+
+### Completing declarations at writable boundaries
+
+True Myth's fourth saved repair needed the last two lines of
+`transposeArray` in `src/maybe.ts`. The earlier window stopped at line
+1590 and cut off the end of that function. A later block in the same
+repair needed the end of a short declaration in `src/result.ts`.
+
+The default edit-line workflow now completes declarations of at most 25
+lines when they overlap an original writable window and edit localization
+saw the whole declaration. The check never follows adjacency or expands
+recursively. Recovery for older batches still accepts an exact match to
+their original fixed windows.
+
+We replayed all four saved True Myth replies with the original
+localization, pinned source and public test schedule. No model call ran.
+Three repairs still tried to edit separate types outside the writable
+ranges. The fourth applied and was exported. Its public command reported
+TypeScript source errors even though the counted regression cases passed.
+DeepSWE reported 92/96 issue checks and 561/561 regression checks. The four
+failed issue checks cover `task.tapRejected` and curried `task.traverse`.
+This was a recorded diagnostic under the revised edit-window policy.
+
+Local evidence is in
+`artifacts/true-myth-complete-declarations-replay-2026-12-01/`.

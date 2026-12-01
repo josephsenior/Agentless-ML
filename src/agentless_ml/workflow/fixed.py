@@ -869,6 +869,19 @@ class FixedWorkflowController:
                         editable_intervals=spans if has_edit_localization else None,
                     )
 
+                def fine_context_for(edit_locations, *, complete=True):
+                    context, spans = construct_selected_context(
+                        edit_locations, nodes, sources,
+                        declaration_visibility=visible_intervals if complete else None,
+                    )
+                    return context, {
+                        path: [
+                            (max(1, start), min(context_line_counts[path], end))
+                            for start, end in intervals
+                        ]
+                        for path, intervals in spans.items()
+                    }
+
                 edit_prompt = None
                 repair_plan = []
                 if responses.edit_samples:
@@ -902,18 +915,12 @@ class FixedWorkflowController:
                             )
                         except ValueError as exc:
                             raise WorkflowError(f"edit sample {rank}: {exc}") from exc
-                        context, sample_intervals = construct_selected_context(
-                            sample_locations, nodes, sources
-                        )
-                        sample_intervals = {
-                            path: [
-                                (max(1, start), min(context_line_counts[path], end))
-                                for start, end in spans
-                            ]
-                            for path, spans in sample_intervals.items()
-                        }
+                        context, sample_intervals = fine_context_for(sample_locations)
                         if expected_edit_intervals is not None and sample_intervals != expected_edit_intervals:
-                            raise WorkflowError("Recovered edit intervals differ from the original batch")
+                            # Recovery also accepts an exact match to the earlier fixed windows.
+                            context, sample_intervals = fine_context_for(sample_locations, complete=False)
+                            if sample_intervals != expected_edit_intervals:
+                                raise WorkflowError("Recovered edit intervals differ from the original batch")
                         _write_json(
                             sample_directory / "selected-context.json",
                             {
@@ -967,16 +974,7 @@ class FixedWorkflowController:
                         )
                     except ValueError as exc:
                         raise WorkflowError(str(exc)) from exc
-                    selected_context, intervals = construct_selected_context(
-                        locations, nodes, sources
-                    )
-                    intervals = {
-                        path: [
-                            (max(1, start), min(context_line_counts[path], end))
-                            for start, end in spans
-                        ]
-                        for path, spans in intervals.items()
-                    }
+                    selected_context, intervals = fine_context_for(locations)
                 repair_prompt = repair_prompt_for(selected_context, intervals)
                 if not responses.edit_samples:
                     repair_plan = [
