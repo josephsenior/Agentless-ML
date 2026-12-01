@@ -256,3 +256,28 @@ This was a recorded diagnostic under the revised edit-window policy.
 
 Local evidence is in
 `artifacts/true-myth-complete-declarations-replay-2026-12-01/`.
+
+### Tomlkit repair-only rerun with Python export context
+
+We replayed the four saved regression-selection and localization replies
+and requested four fresh repairs with GPT-6 Astra xhigh over Spook
+streaming. All four saved prompts matched. The new repair prompts showed
+`from tomlkit.api import key`. The current declaration-window rule also
+extended the writable range in `exceptions.py` from 225-235 to 221-235.
+The `__init__.py` ranges remained the same.
+
+Spook returned error events for repair samples 1 and 3. The live attempt
+stopped after 15 min 4 sec. The two completed repair replies account for
+42,441 provider-reported tokens. We recovered samples 2 and 4 with no
+additional model calls. Sample 2 imported `key` from `tomlkit.api`, passed
+all 964 public regression checks and was selected. Sample 4 imported
+from `tomlkit.convert` without creating that module.
+
+DeepSWE scored the selected patch at 18/60 issue checks and 964/964
+regressions. The task remains unresolved. Of the 42 failing issue
+checks, 21 reported missing constructor arguments for `Table` or
+`InlineTable`. The earlier replay had stopped at the bad `key` import
+and scored 0/60 and 0/964.
+
+Local evidence is in `artifacts/agentless-spook-tomlkit-repair-only-2026-12-01/`
+and `artifacts/agentless-spook-tomlkit-repair-only-recovery-2026-12-01/`.
