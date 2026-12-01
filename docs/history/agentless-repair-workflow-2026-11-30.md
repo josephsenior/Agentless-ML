@@ -215,3 +215,19 @@ skips initializer files with a wildcard import. A function-local import
 does not affect its package's export.
 
 Both checks use pinned-style source fixtures and need no model responses.
+
+### Recovering completed replies after an interruption
+
+The batch tool now accepts `--recover-replies` for a recorded recovery
+from an interrupted run. It verifies the original task, image, public
+command and editable ranges, then validates and scores the completed
+samples with no model calls. The output records both completed and
+incomplete sample numbers and identifies the original sample that
+supplied the selected patch. It leaves the live result in place.
+
+We tested recovery on a controlled batch with two provider timeouts.
+The command also recovered Tomlkit's samples 2 and 4 and selected
+sample 2. Its patch hash and verifier result matched the earlier manual
+replay. The verifier still reported 0/60 issue checks and 0/964
+regression checks because of the saved patch's import error.
+Local evidence is in `artifacts/agentless-tomlkit-recovery-verified-2026-12-01/`.

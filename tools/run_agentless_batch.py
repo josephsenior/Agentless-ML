@@ -19,7 +19,7 @@ from agentless_ml.validation import RegressionTest
 from agentless_ml.workflow import FixedWorkflowController
 from agentless_ml.workflow.bedrock import BedrockResponses
 from agentless_ml.workflow.opencode import DEFAULT_OPENCODE_MODEL, OpenCodeResponses
-from agentless_ml.workflow.replay import SavedLocalizationResponses
+from agentless_ml.workflow.replay import SavedLocalizationResponses, load_completed_repairs
 from agentless_ml.workflow.spook import DEFAULT_SPOOK_MODEL, SpookResponses
 from agentless_ml.workflow.subscription import SubscriptionResponses
 
@@ -31,8 +31,7 @@ def main():
     parser.add_argument("--tasks", nargs="+", required=True)
     parser.add_argument("--records-root", type=Path, required=True)
     parser.add_argument("--repositories", type=Path, required=True)
-    parser.add_argument("--provider", choices=("opencode", "spook", "chatgpt-plan", "bedrock"), default="opencode",
-                        help="Model provider (default: opencode)")
+    parser.add_argument("--provider", choices=("opencode", "spook", "chatgpt-plan", "bedrock"), help="Model provider for live runs (default: opencode)")
     parser.add_argument("--bedrock-region", default="eu-west-3")
     parser.add_argument("--grinta-root", type=Path, help="Required for --provider chatgpt-plan")
     parser.add_argument("--output", type=Path, required=True)
@@ -41,38 +40,50 @@ def main():
         "--reuse-localization", action="append", nargs=2, metavar=("TASK_ID", "RUN_DIRECTORY"),
         default=[], help="Reuse a task's saved regression selection and localization replies",
     )
+    parser.add_argument(
+        "--recover-replies", type=Path, metavar="RUN_DIRECTORY",
+        help="Validate and score completed replies from one interrupted batch without a model call",
+    )
     parser.add_argument("--reasoning",
                         choices=("low", "medium", "high", "xhigh"))
     args = parser.parse_args()
     if len(set(args.tasks)) != len(args.tasks):
         parser.error("task IDs must be unique")
-    default_models = {"opencode": DEFAULT_OPENCODE_MODEL, "spook": DEFAULT_SPOOK_MODEL}
-    model = args.model or default_models.get(args.provider, "gpt-6.2-sol")
-    reasoning = args.reasoning
-    if reasoning is None and args.provider != "opencode":
-        reasoning = "xhigh"
-    try:
-        if args.provider == "chatgpt-plan":
-            if args.grinta_root is None:
-                parser.error("--provider chatgpt-plan requires --grinta-root")
-            provider = SubscriptionResponses(args.grinta_root, model=model, reasoning=reasoning)
-        elif args.grinta_root is not None:
-            parser.error("--grinta-root requires --provider chatgpt-plan")
-        elif args.provider == "opencode":
-            provider = OpenCodeResponses(model=model, reasoning=reasoning, env_file=ROOT / ".env")
-        elif args.provider == "spook":
-            provider = SpookResponses(model=model, reasoning=reasoning, env_file=ROOT / ".env")
-        else:
-            provider = BedrockResponses(
-                model=model, reasoning=reasoning, region=args.bedrock_region,
-                env_file=ROOT / ".env",
-            )
-    except ValueError as exc:
-        parser.error(str(exc))
+    recovery = None
+    provider = None
+    if args.recover_replies:
+        if len(args.tasks) != 1 or any((
+            args.provider, args.model, args.reasoning, args.grinta_root, args.reuse_localization,
+        )):
+            parser.error("--recover-replies requires one task and no live model or replay options")
+    else:
+        provider_choice = args.provider or "opencode"
+        default_models = {"opencode": DEFAULT_OPENCODE_MODEL, "spook": DEFAULT_SPOOK_MODEL}
+        model = args.model or default_models.get(provider_choice, "gpt-6.2-sol")
+        reasoning = args.reasoning
+        if reasoning is None and provider_choice != "opencode":
+            reasoning = "xhigh"
+        try:
+            if provider_choice == "chatgpt-plan":
+                if args.grinta_root is None:
+                    parser.error("--provider chatgpt-plan requires --grinta-root")
+                provider = SubscriptionResponses(args.grinta_root, model=model, reasoning=reasoning)
+            elif args.grinta_root is not None:
+                parser.error("--grinta-root requires --provider chatgpt-plan")
+            elif provider_choice == "opencode":
+                provider = OpenCodeResponses(model=model, reasoning=reasoning, env_file=ROOT / ".env")
+            elif provider_choice == "spook":
+                provider = SpookResponses(model=model, reasoning=reasoning, env_file=ROOT / ".env")
+            else:
+                provider = BedrockResponses(
+                    model=model, reasoning=reasoning, region=args.bedrock_region,
+                    env_file=ROOT / ".env",
+                )
+        except ValueError as exc:
+            parser.error(str(exc))
     replay_sources = {task_id: Path(path) for task_id, path in args.reuse_localization}
     if len(replay_sources) != len(args.reuse_localization) or not replay_sources.keys() <= set(args.tasks):
         parser.error("--reuse-localization requires a unique task listed in --tasks")
-    args.output.mkdir(parents=True, exist_ok=False)
     prepared = {}
     for task_id in args.tasks:
         record = load_shared_task(args.records_root / task_id / "task.json")
@@ -93,11 +104,18 @@ def main():
                 )
             except (ValueError, OSError) as exc:
                 parser.error(str(exc))
+        if args.recover_replies:
+            try:
+                recovery = load_completed_repairs(
+                    args.recover_replies, task, record["environment"]["effective_image_id"], command
+                )
+            except (ValueError, KeyError, OSError) as exc:
+                parser.error(str(exc))
         prepared[task_id] = (record, task, registration, command, source, task_provider)
 
+    args.output.mkdir(parents=True, exist_ok=False)
     plan = {
-        "task_ids": args.tasks, "model": model, "reasoning": reasoning,
-        "provider": provider.provider_name, "provider_settings": provider.settings,
+        "task_ids": args.tasks,
         "revision": _revision(), "task_concurrency": len(args.tasks),
         "repair_concurrency_per_task": 4, "repair_samples": 4, "edit_samples": 1,
         "maximum_files": DEFAULT_MAXIMUM_FILES,
@@ -110,6 +128,15 @@ def main():
             task_id: str(path.resolve()) for task_id, path in replay_sources.items()
         },
     }
+    if recovery is None:
+        plan.update(model=model, reasoning=reasoning, provider=provider.provider_name,
+                    provider_settings=provider.settings)
+    else:
+        plan.update(
+            scope="Recorded recovery from an interrupted Agentless batch",
+            recovery=recovery.provenance, repair_concurrency_per_task=0,
+            repair_samples=len(recovery.provenance["completed_sample_numbers"]),
+        )
     (args.output / "plan.json").write_text(json.dumps(plan, indent=2), encoding="utf-8")
     docker_gate = threading.Lock()
     results = []
@@ -161,16 +188,31 @@ def main():
                 artifact_root=directory / "runs", runner=runner, public_commands=(),
                 regression_tests=(RegressionTest("suite", command),),
                 implementation_revision=_revision(), harness_revision=task.benchmark_revision,
-                model_name=provider.provider_name + "/" + model,
+                model_name=recovery.model_name if recovery else provider.provider_name + "/" + model,
             )
             print(f"{task_id}: starting baseline and fixed workflow", flush=True)
-            output = workflow.run_live(
-                task_provider, repair_samples=4, edit_samples=1,
-                repair_concurrency=4, budget=budget,
-            )
+            if recovery is None:
+                output = workflow.run_live(
+                    task_provider, repair_samples=4, edit_samples=1,
+                    repair_concurrency=4, budget=budget,
+                )
+            else:
+                budget.start()
+                output = workflow.run(
+                    recovery.responses, budget=budget,
+                    expected_edit_intervals=recovery.edit_intervals,
+                )
             result.update(status="prediction_exported",
                           artifact_directory=output.artifact_directory,
                           model_calls=output.run.model_calls)
+            if recovery is not None:
+                selected = next(
+                    attempt for attempt in output.attempts
+                    if attempt.candidate_id == output.prediction.selected_candidate_id
+                )
+                result["selected_original_sample"] = (
+                    recovery.provenance["completed_sample_numbers"][selected.sample_index]
+                )
             print(f"{task_id}: prediction exported; waiting for scoring slot", flush=True)
             with docker_gate:
                 queued_score = time.monotonic()
@@ -205,6 +247,8 @@ def main():
             result["completed_model_responses"] = sum(
                 len(list(path.glob("*/response.json"))) for path in runs
             )
+            if recovery is not None:
+                result["recovery"] = recovery.provenance
             if task_id in replay_sources:
                 result["replayed_model_responses"] = task_provider.replayed
                 result["completed_live_model_responses"] = (

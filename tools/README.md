@@ -35,6 +35,20 @@ The two scorers can access held-out verification material. Keep them after
 final selection and outside localization, repair generation and public-test
 selection. A public test command is not an official benchmark score.
 
+### Recover completed repair replies
+
+Pass `--recover-replies RUN_DIRECTORY` to `run_agentless_batch.py` for one task.
+Use the interrupted attempt's `runs/run-…` directory and a new `--output`
+directory. Supply the usual task records and repositories. The command
+recovers completed samples from a four-sample batch with one edit
+localization. It checks the pinned task, image, public command, and original
+editable ranges. It reruns public validation and scores the selected patch
+without model credentials or model requests.
+
+The new result records the source failure, the original sample numbers,
+and which saved sample supplied the prediction. Treat this as a recorded
+recovery. The original live attempt keeps its interrupted outcome.
+
 See [DeepSWE](../docs/deepswe.md), [V2 readiness](../docs/swe-bench-pro-v2-readiness.md)
 and [batch provisioning](../docs/batch-v2-provisioning.md) for inputs and examples.
 There is no live-model benchmark command yet.

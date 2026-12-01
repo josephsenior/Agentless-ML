@@ -211,3 +211,64 @@ def test_parallel_repairs_retain_order_and_inflight_usage(tmp_path, source, fail
         assert len(list((directory / "model-calls").glob("*/response.json"))) == 6
         assert budget.snapshot()["processed_tokens"] == 90
     assert provider.calls == 7
+
+
+def test_recovers_completed_replies_from_provider_timeouts(tmp_path, source):
+    import threading
+
+    from agentless_ml.validation import PublicTestCommand, RegressionTest
+    from agentless_ml.workflow.fixed import WorkflowError
+    from agentless_ml.workflow.replay import load_completed_repairs
+    from test_fixed_workflow import RegressionRunner, regression_controller
+
+    recorded = responses()
+    fence = chr(96) * 3
+    replies = iter(("", recorded.file_localization, recorded.symbol_localization,
+                    f"{fence}\ncalculator.py\nline: 2\n{fence}",
+                    None, recorded.repairs[2], None, recorded.repairs[2]))
+
+    class Provider:
+        provider_name = "fixture"
+        model = "test-model"
+        settings = {"provider": provider_name, "model": model}
+        lock = threading.Lock()
+
+        def complete(self, prompt):
+            with self.lock:
+                text = next(replies)
+            if text is None:
+                raise TimeoutError("fixture repair timed out")
+            return {"text": text, "model": self.model, "usage": {"input_tokens": 10, "output_tokens": 5}}
+
+    public_command = PublicTestCommand(("keep",))
+    live = regression_controller(tmp_path / "live", source, RegressionRunner())
+    live.model_name = "fixture/test-model"
+    live.regression_tests = (RegressionTest("keep", public_command),)
+    with pytest.raises(TimeoutError, match="fixture repair timed out"):
+        live.run_live(Provider(), repair_samples=4, repair_concurrency=4)
+
+    original = next((tmp_path / "live" / "runs").iterdir())
+    recovered = load_completed_repairs(original, live.task, live.runner.image_id, public_command)
+    complete = sorted(int(f.parent.name) - 4 for f in original.glob("model-calls/*/response.json")
+                      if int(f.parent.name) > 4)
+    assert recovered.provenance["completed_sample_numbers"] == complete
+    assert len(complete) == 2
+    assert recovered.provenance["incomplete_sample_numbers"] == sorted({1, 2, 3, 4} - set(complete))
+    assert recovered.provenance["source_failure"]["type"] == "TimeoutError"
+
+    runner = RegressionRunner()
+    replay = regression_controller(tmp_path / "replay", source, runner)
+    replay.regression_tests = live.regression_tests
+    result = replay.run(recovered.responses, expected_edit_intervals=recovered.edit_intervals)
+    assert result.run.condition == "agentless-ml-recorded"
+    assert result.run.model_calls == 0
+    assert len(result.attempts) == 2
+    assert len(runner.calls) == 3  # baseline and two candidates
+    assert "return a + b" in result.prediction.model_patch
+    assert not (original / "prediction.json").exists()
+
+    with pytest.raises(ValueError, match="regression command differs"):
+        load_completed_repairs(original, live.task, live.runner.image_id, PublicTestCommand(("different",)))
+    with pytest.raises(WorkflowError, match="edit intervals differ"):
+        replay.run(recovered.responses, expected_edit_intervals={"calculator.py": [(1, 1)]})
+    assert len(runner.calls) == 4  # only the baseline ran on the rejected replay

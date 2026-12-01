@@ -367,10 +367,14 @@ class FixedWorkflowController:
 
     def run(
         self, responses: RecordedStageResponses, *, response_provider=None, budget=None,
-        repair_concurrency=1,
+        repair_concurrency=1, expected_edit_intervals=None,
     ) -> WorkflowResult:
         if type(repair_concurrency) is not int or repair_concurrency < 1:
             raise ValueError('repair_concurrency must be a positive integer')
+        if expected_edit_intervals is not None and (
+            response_provider is not None or len(responses.edit_samples) != 1
+        ):
+            raise ValueError("Expected edit intervals require one recorded edit sample")
         started_at = datetime.now(UTC)
         started = time.monotonic()
         run_id = "run-" + uuid.uuid4().hex
@@ -908,6 +912,8 @@ class FixedWorkflowController:
                             ]
                             for path, spans in sample_intervals.items()
                         }
+                        if expected_edit_intervals is not None and sample_intervals != expected_edit_intervals:
+                            raise WorkflowError("Recovered edit intervals differ from the original batch")
                         _write_json(
                             sample_directory / "selected-context.json",
                             {
