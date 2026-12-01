@@ -157,3 +157,33 @@ rejections at that boundary.
 Both replies parsed successfully. These two calls only checked edit
 localization. No repair requests, candidate tests, or DeepSWE scoring ran.
 Local evidence is in `artifacts/agentless-edit-coverage-checks-2026-12-01/`.
+
+### Full Tomlkit rerun with the revised prompts
+
+We ran the task again with GPT-6 Astra xhigh, Spook streaming, four parallel
+repair requests, and the same pinned repository and public schedule. The
+baseline passed all 964 checks. Fresh edit localization selected lines 27
+and 54 of `tomlkit/__init__.py`, giving the repairs writable ranges
+17-37 and 44-60 for the imports and part of the export list.
+
+Two repair streams timed out. Samples 2 and 4 completed. The live run
+stopped before candidate validation after 11 min 45 sec. Its six completed
+responses account for 64,955 provider-reported tokens. There is no usage
+record for the two incomplete streams and no score for the full live run.
+
+We ran a separate recorded replay with both completed replies and their
+original localization responses. No new model calls were made. Both patches
+passed the edit application checks and reached Docker public validation.
+Both failed the candidate import check. Sample 2 created `tomlkit/convert.py`
+but tried to import `key` from `tomlkit.items`, where it is absent. Sample 4
+added imports from `tomlkit.convert` without creating that module.
+
+Selection exported sample 2 from the two-candidate replay. The DeepSWE
+verifier applied the patch and hit the same import error during collection.
+The replay score was 0/60 issue checks and 0/964 regression checks. The
+revised prompts let these two replies through edit application. Their
+implementation errors prevented them from solving the task.
+
+Local artifacts are in
+`artifacts/agentless-spook-streaming-tomlkit-2026-12-01-revised-prompts/`.
+The recorded replay is in its `saved-two-sample-replay/` subdirectory.
