@@ -91,3 +91,26 @@ ranges. A recorded Go controller test checks a method declared in a separate
 file and rejects a patch that tries to edit a reference-only file. No new model
 request or DeepSWE score was involved in these checks. The rebuilt prompt is
 saved in `artifacts/termenv-related-declarations-replay-2026-11-30/`.
+
+### December 1 termenv retry
+
+We reran `termenv-preserve-ansi-resets` at base revision
+`368a3572b8146cc038b3f240da6792003d7e42c5` using GPT-6 Astra xhigh,
+Spook streaming and four parallel repair samples. Every repair prompt showed
+the existing `Profile.String` method in `profile.go`.
+
+All eight model responses completed in a run lasting 10 min 51 sec. The
+provider reported 31,780 input and 105,540 output tokens. The controller
+counted 43,958 tokens under the once-only context budget.
+
+The four repairs failed exact SEARCH matching in `output.go`. Three searched
+for a concrete `Output.String` wrapper that does not exist in the pinned source.
+The fourth searched for `WithTTY` with a different doc comment. Its SEARCH
+omitted the words “a new” from the first line. We checked the first missing
+block against the pinned source after applying the preceding blocks in order
+in memory. The baseline ran, but no candidate was exported or scored. The
+retry confirms that the method reached the repair prompt and that the model
+still made similar assumptions about the source.
+
+Local artifacts are in
+`artifacts/agentless-spook-streaming-termenv-2026-12-01-embedded-context/`.
