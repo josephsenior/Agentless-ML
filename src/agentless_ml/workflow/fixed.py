@@ -81,6 +81,7 @@ from agentless_ml.validation.reproduction import (
 )
 from agentless_ml.workspace import LocalGitWorkspaceProvider
 from agentless_ml.validation.reproduction_evidence import check_reproduction_result
+from agentless_ml.validation.summary import build_validation_summary
 
 
 class WorkflowError(RuntimeError):
@@ -1085,6 +1086,7 @@ class FixedWorkflowController:
             _write_json(
                 directory / "attempts.json", [asdict(attempt) for attempt in attempts]
             )
+            _write_json(directory / "validation-summary.json", build_validation_summary(directory))
             if not candidates:
                 raise WorkflowError("no repair response produced a patch candidate")
             try:

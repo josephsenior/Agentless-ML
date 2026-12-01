@@ -550,6 +550,11 @@ def test_regression_baseline_and_frozen_schedule(tmp_path, source):
     assert selection["passing_ids"] == ["keep", "exclude"]
     assert selection["excluded_ids"] == ["exclude"]
     assert selection["selected_ids"] == ["keep"]
+    summary = json.loads((directory / "validation-summary.json").read_bytes())
+    commands = summary["candidates"]["repair-2"]["public_regression_commands"]
+    assert commands == [{
+        "status": "pass", "exit_code": 0, "regressions": None, "typecheck_errors": None,
+    }]
     assert json.loads((directory / "controller.json").read_text())["public_commands"][
         0
     ]["argv"] == ["keep"]

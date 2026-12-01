@@ -141,6 +141,21 @@ baseline run's individually-passing test names become the candidate schedule
 report keeps counting as one whole unit, exactly as before. See
 [Regression selection](regression-selection.md).
 
+### Reading the validation summary
+
+Each workflow run writes `validation-summary.json` beside its candidate
+attempts. It gives the public command status and exit code separately from
+the counted regression results. The batch runner also copies the selected
+patch's summary into `result.json` and prints it after selection.
+
+For a failed public command, the summary lists recognizable TypeScript
+diagnostics from its captured logs. The diagnostic count covers those logs,
+which may contain only a tail of the original output. A missing diagnostic
+entry does not establish that type checking passed. In the True Myth replay,
+the counted tests passed 561/561 while the public command exited 1 and
+reported four TypeScript errors. The summary reports both outcomes.
+Selection and DeepSWE scoring use their existing rules.
+
 ### A patch that breaks the build
 
 A candidate that stops the suite from compiling or importing produces no test

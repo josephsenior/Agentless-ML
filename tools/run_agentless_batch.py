@@ -205,6 +205,26 @@ def main():
             result.update(status="prediction_exported",
                           artifact_directory=output.artifact_directory,
                           model_calls=output.run.model_calls)
+            summary = json.loads(
+                (Path(output.artifact_directory) / "validation-summary.json").read_bytes()
+            )
+            public = summary["candidates"][output.prediction.selected_candidate_id]
+            result["selected_public_validation"] = public
+            for execution in public["public_regression_commands"]:
+                counts = execution["regressions"]
+                test_counts = (
+                    f"{counts['passed']}/{counts['total']} regressions passed"
+                    if counts is not None else "no individual regression counts"
+                )
+                diagnostics = execution["typecheck_errors"]
+                typecheck = (
+                    f"; {diagnostics['count_in_captured_logs']} type-check errors in captured logs"
+                    if diagnostics and diagnostics["count_in_captured_logs"] else ""
+                )
+                print(
+                    f"{task_id}: public command {execution['status']} (exit {execution['exit_code']}); "
+                    f"{test_counts}{typecheck}", flush=True,
+                )
             if recovery is not None:
                 selected = next(
                     attempt for attempt in output.attempts
