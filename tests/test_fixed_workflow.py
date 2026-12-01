@@ -1192,3 +1192,37 @@ def test_javascript_labeled_task_exports_mixed_language_repair(tmp_path, source)
     assert "+++ b/entry.js" in result.prediction.model_patch
     assert "+++ b/values.ts" in result.prediction.model_patch
     assert (artifacts / "prediction.json").is_file()
+
+
+def test_python_export_origin_stays_read_only_in_repair_prompt(tmp_path, source):
+    repository, _ = source
+    package = repository / "pkg"
+    package.mkdir()
+    (package / "__init__.py").write_text(
+        "from pkg.api import key\n" + "\n" * 20 + '__all__ = ["key"]\n',
+        encoding="utf-8",
+    )
+    (package / "api.py").write_text("def key():\n    return 1\n", encoding="utf-8")
+    git(repository, "add", ".")
+    git(repository, "commit", "-m", "export context fixture")
+    commit = git(repository, "rev-parse", "HEAD")
+
+    repairs = (
+        "### pkg/api.py\n<<<<<<< SEARCH\n    return 1\n=======\n    return 2\n>>>>>>> REPLACE",
+        '### pkg/__init__.py\n<<<<<<< SEARCH\n__all__ = ["key"]\n=======\n__all__ = ["key"]  # public\n>>>>>>> REPLACE',
+    )
+    result = controller(tmp_path, (repository, commit), FakeRunner()).run(RecordedStageResponses(
+        file_localization="```\npkg/__init__.py\n```",
+        symbol_localization="```\npkg/__init__.py\nvariable: __all__\n```",
+        edit_samples=(RecordedEditSample("```\npkg/__init__.py\nline: 22\n```", repairs),),
+    ))
+
+    run = Path(result.artifact_directory)
+    prompt = (run / "localizations/0/repair.txt").read_text(encoding="utf-8")
+    editable, reference = prompt.split("--- BEGIN REFERENCE ---", 1)
+    assert "from pkg.api import key" not in editable
+    assert "from pkg.api import key" in reference
+    assert "pkg/api.py (line 1)" in reference
+    assert "def key(" in reference
+    assert result.attempts[0].status == "repair_error"
+    assert result.attempts[1].status == "validated"

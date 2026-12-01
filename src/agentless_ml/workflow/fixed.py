@@ -27,7 +27,10 @@ from agentless_ml.localization import (
     render_symbol_localization_prompt,
 )
 from agentless_ml.localization.context import render_project_tree
-from agentless_ml.localization.related_declarations import render_related_declarations
+from agentless_ml.localization.related_declarations import (
+    render_python_export_declarations,
+    render_related_declarations,
+)
 from agentless_ml.localization.source_index import build_declaration_index, walk_symbols
 from agentless_ml.localization.locations import (
     DEFAULT_MAXIMUM_FILES,
@@ -763,8 +766,9 @@ class FixedWorkflowController:
                     "dependency_map": False,
                     "truncated": False,
                 })
-                # Later repair prompts need only the Go declaration metadata.
+                # Keep the declaration metadata needed by the repair prompt.
                 go_declarations = tuple(file for file in declaration_index.files if file.language == "go")
+                python_declarations = tuple(file for file in declaration_index.files if file.language == "python")
                 del index_sources, declaration_index
                 if response_provider is not None:
                     responses = replace(
@@ -850,7 +854,8 @@ class FixedWorkflowController:
                         sources, spans, go_declarations,
                         lambda path: (visible_workspace.path / path).read_bytes().decode("utf-8-sig"),
                     )
-                    references = "\n\n".join(filter(None, (references, related)))
+                    exports = render_python_export_declarations(sources, spans, python_declarations)
+                    references = "\n\n".join(filter(None, (references, related, exports)))
                     return build_repair_prompt(
                         self.task.problem_statement,
                         context,

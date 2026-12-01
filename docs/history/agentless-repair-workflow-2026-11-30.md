@@ -187,3 +187,18 @@ implementation errors prevented them from solving the task.
 Local artifacts are in
 `artifacts/agentless-spook-streaming-tomlkit-2026-12-01-revised-prompts/`.
 The recorded replay is in its `saved-two-sample-replay/` subdirectory.
+
+### Python re-export origins in repair context
+
+The Tomlkit file-localization index listed `key` in `tomlkit/api.py`, but
+the repair prompt only showed its name in the export list. The prompt now
+follows an explicit import when a literal `__all__` entry is in the repair
+window. It adds the import path and indexed declaration as read-only
+context. This follows one import and adds up to 4,000 characters. External
+and ambiguous targets are skipped.
+
+Replaying Tomlkit's four saved localization replies showed
+`from tomlkit.api import key` and the declaration at `tomlkit/api.py:240`.
+The writable ranges were identical to the previous run. The replay
+stopped at the repair prompt and made no new model calls. Its evidence
+is in `artifacts/tomlkit-python-export-context-replay-2026-12-01/`.

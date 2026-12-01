@@ -256,3 +256,38 @@ def test_pinned_reader_ignores_dirty_and_untracked_files_and_never_follows_links
     rendered = (tmp_path / "output/file-localization-with-index.txt").read_text(encoding="utf-8")
     assert "ORIGINAL" in rendered and "CHANGED" not in rendered and "SECRET" not in rendered
     assert json.loads((tmp_path / "output/summary.json").read_text()) == summary
+
+
+def test_python_export_origins_follow_direct_local_imports_only():
+    from agentless_ml.localization.related_declarations import render_python_export_declarations
+    from agentless_ml.localization.source_index import build_declaration_index
+
+    sources = {
+        "src/pkg/__init__.py": (
+            "from .api import read as load\n"
+            "from pkg.api import write\n"
+            "from remote import remote_function\n"
+            "from .api import read as shadowed\n"
+            "shadowed = None\n"
+            "__all__ = [\n"
+            "    'load',\n"
+            "    'write',\n"
+            "    'remote_function',\n"
+            "    'shadowed',\n"
+            "]\n"
+        ),
+        "src/pkg/api.py": "def read():\n    pass\n\ndef write():\n    pass\n",
+        "src/pkg/other.py": "def read():\n    raise RuntimeError\n",
+    }
+    files = build_declaration_index(sources).files
+    context = render_python_export_declarations(sources, {"src/pkg/__init__.py": [(7, 10)]}, files)
+    assert "src/pkg/api.py (line 1)" in context
+    assert "from .api import read as load" in context
+    assert "from pkg.api import write" in context
+    assert all(text not in context for text in ("remote_function", "shadowed", "other.py"))
+    assert render_python_export_declarations(sources, {"src/pkg/__init__.py": [(1, 6)]}, files) == ""
+
+    ambiguous_files = build_declaration_index({**sources, "pkg/api.py": "def read():\n    pass\n"}).files
+    assert render_python_export_declarations(
+        sources, {"src/pkg/__init__.py": [(7, 10)]}, ambiguous_files
+    ) == ""

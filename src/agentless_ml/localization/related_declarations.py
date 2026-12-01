@@ -1,9 +1,13 @@
-"""Resolve direct Go embeddings for bounded, read-only repair context."""
+"""Resolve source relationships for bounded, read-only repair context."""
 
+import ast
+import symtable
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import PurePosixPath
 
 from agentless_ml.adapters.languages import get_language_adapter
+from agentless_ml.localization.source_index import python_from_module, python_module_name
 from agentless_ml.schemas import FileNode
 from agentless_ml.structure.engine import parse
 
@@ -95,4 +99,88 @@ def render_related_declarations(
             if len(excerpt) + 2 <= remaining:
                 excerpts.append(excerpt)
                 remaining -= len(excerpt) + 2
+    return "\n\n".join(excerpts)
+
+
+def _visible_exports(tree: ast.Module, spans: Sequence[tuple[int, int]]) -> list[str]:
+    assignments = [
+        statement.value
+        for statement in tree.body
+        if isinstance(statement, (ast.Assign, ast.AnnAssign))
+        and any(
+            isinstance(target, ast.Name) and target.id == "__all__"
+            for target in (
+                statement.targets if isinstance(statement, ast.Assign) else [statement.target]
+            )
+        )
+    ]
+    if len(assignments) != 1 or not isinstance(assignments[0], (ast.List, ast.Tuple)):
+        return []
+    return list(dict.fromkeys(
+        entry.value for entry in assignments[0].elts
+        if isinstance(entry, ast.Constant) and isinstance(entry.value, str)
+        and any(start <= entry.lineno <= end for start, end in spans)
+    ))
+
+
+def render_python_export_declarations(
+    sources: Mapping[str, str],
+    edit_intervals: Mapping[str, Sequence[tuple[int, int]]],
+    python_files: Sequence[FileNode],
+) -> str:
+    """Show the origins of visible literal exports backed by explicit local imports."""
+    initializers = [path for path in edit_intervals if PurePosixPath(path).name == "__init__.py"]
+    if not initializers:
+        return ""
+
+    modules: dict[str, list[FileNode]] = {}
+    for file in python_files:
+        modules.setdefault(python_module_name(file.path), []).append(file)
+
+    excerpts = []
+    remaining = 4_000
+    for path in initializers:
+        source = sources[path]
+        try:
+            tree = ast.parse(source, filename=path)
+            scope = symtable.symtable(source, path, "exec")
+        except SyntaxError:
+            continue
+        names = _visible_exports(tree, edit_intervals[path])
+        import_counts = Counter(
+            alias.asname or alias.name.split(".", 1)[0]
+            for statement in tree.body
+            if isinstance(statement, (ast.Import, ast.ImportFrom))
+            for alias in statement.names
+        )
+        bindings: dict[str, tuple[ast.ImportFrom, ast.alias]] = {}
+        for statement in tree.body:
+            if isinstance(statement, ast.ImportFrom):
+                for alias in statement.names:
+                    bindings[alias.asname or alias.name] = statement, alias
+
+        for name in names:
+            if name not in bindings or import_counts[name] != 1 or scope.lookup(name).is_assigned():
+                continue
+            statement, alias = bindings[name]
+            module = python_from_module(path, statement)
+            targets = modules.get(module, ()) if module else ()
+            if len(targets) != 1 or targets[0].path == path:
+                continue
+            target = targets[0]
+            definitions = [symbol for symbol in target.symbols if symbol.qualified_name == alias.name]
+            if len(definitions) != 1:
+                continue
+            symbol = definitions[0]
+            origin = "." * statement.level + (statement.module or "")
+            imported = alias.name if alias.asname is None else f"{alias.name} as {alias.asname}"
+            excerpt = (
+                f"### {target.path} (line {symbol.start_line})\n"
+                f"Re-export in {path} (line {statement.lineno}): from {origin} import {imported}\n"
+                f"{symbol.signature}"
+            )
+            if len(excerpt) + 2 <= remaining:
+                excerpts.append(excerpt)
+                remaining -= len(excerpt) + 2
+
     return "\n\n".join(excerpts)

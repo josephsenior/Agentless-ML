@@ -203,7 +203,7 @@ def _build_index(sources, *, metadata, include_imports):
     go_packages: dict[str, list[str]] = {}
     for file in files:
         if file.language == "python":
-            module = _python_module(file.path)
+            module = python_module_name(file.path)
             python_modules.setdefault(module, set()).add(file.path)
         elif file.language == "go":
             go_packages.setdefault(posixpath.dirname(file.path), []).append(file.path)
@@ -231,7 +231,7 @@ def _build_index(sources, *, metadata, include_imports):
     )
 
 
-def _python_module(path: str) -> str:
+def python_module_name(path: str) -> str:
     parts = list(PurePosixPath(path).with_suffix("").parts)
     if len(parts) > 1 and parts[0] == "src":
         parts.pop(0)
@@ -240,22 +240,30 @@ def _python_module(path: str) -> str:
     return ".".join(parts)
 
 
+def python_from_module(path: str, statement: ast.ImportFrom) -> str | None:
+    """Normalize the base module of a from-import under the source index policy."""
+    base = statement.module or ""
+    if not statement.level:
+        return base
+    package = python_module_name(path).split(".")
+    if PurePosixPath(path).name != "__init__.py":
+        package.pop()
+    if statement.level > len(package):
+        return None
+    prefix = package[:len(package) - statement.level + 1]
+    return ".".join([*prefix, *([base] if base else [])])
+
+
 def _python_links(path: str, tree: ast.Module, modules: Mapping[str, set[str]]):
     for node in ast.walk(tree):
         requests = []
         if isinstance(node, ast.Import):
             requests = [(alias.name, ()) for alias in node.names]
         elif isinstance(node, ast.ImportFrom):
-            base = node.module or ""
-            if node.level:
-                package = _python_module(path).split(".")
-                if not path.endswith("/__init__.py") and path != "__init__.py":
-                    package.pop()
-                if node.level > len(package):
-                    yield ImportLink(path, node.lineno, "python-import", ast.unparse(node), (), "unresolved")
-                    continue
-                prefix = package[:len(package) - node.level + 1]
-                base = ".".join([*prefix, *([base] if base else [])])
+            base = python_from_module(path, node)
+            if base is None:
+                yield ImportLink(path, node.lineno, "python-import", ast.unparse(node), (), "unresolved")
+                continue
             requests = [(base, tuple(alias.name for alias in node.names if alias.name != "*"))]
         elif isinstance(node, ast.Call) and (
             isinstance(node.func, ast.Name) and node.func.id == "__import__"
