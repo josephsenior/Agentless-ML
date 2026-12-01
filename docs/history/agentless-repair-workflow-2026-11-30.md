@@ -202,3 +202,16 @@ Replaying Tomlkit's four saved localization replies showed
 The writable ranges were identical to the previous run. The replay
 stopped at the repair prompt and made no new model calls. Its evidence
 is in `artifacts/tomlkit-python-export-context-replay-2026-12-01/`.
+
+### Follow-up checks for missing or ambiguous declarations
+
+Two small fixtures reproduced related context failures. A Go method
+disappeared from the read-only references when its file was selected,
+even if the method was outside the writable window. The resolver now
+checks the declaration's actual line range. A Python conditional import
+could rebind a public name while the prompt pointed to the first import.
+The resolver now skips names with competing module-level imports and
+skips initializer files with a wildcard import. A function-local import
+does not affect its package's export.
+
+Both checks use pinned-style source fixtures and need no model responses.

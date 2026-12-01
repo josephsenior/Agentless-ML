@@ -85,15 +85,15 @@ def render_related_declarations(
         )
         related = [*definitions, *methods]
         for path, symbol in related:
-            if path in sources:
+            start, end = symbol.start_line, symbol.end_line
+            if any(first <= start and end <= last for first, last in edit_intervals.get(path, ())):
                 continue
             if path not in source_cache:
-                source = read_source(path)
+                source = sources[path] if path in sources else read_source(path)
                 source_cache[path] = (_go_source(path, source)[0], source.splitlines())
             source_package, lines = source_cache[path]
             if source_package != package:
                 continue
-            start, end = symbol.start_line, symbol.end_line
             body = "\n".join(lines[start - 1:end]) if end - start < 25 else symbol.signature
             excerpt = f"### {path} (lines {start}–{end})\n{body}"
             if len(excerpt) + 2 <= remaining:
@@ -123,6 +123,17 @@ def _visible_exports(tree: ast.Module, spans: Sequence[tuple[int, int]]) -> list
     ))
 
 
+def _module_imports(tree: ast.Module):
+    """Find imports that can bind names in the module, including conditional imports."""
+    pending = list(tree.body)
+    while pending:
+        node = pending.pop()
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            yield node
+        elif not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            pending.extend(ast.iter_child_nodes(node))
+
+
 def render_python_export_declarations(
     sources: Mapping[str, str],
     edit_intervals: Mapping[str, Sequence[tuple[int, int]]],
@@ -149,10 +160,11 @@ def render_python_export_declarations(
         names = _visible_exports(tree, edit_intervals[path])
         import_counts = Counter(
             alias.asname or alias.name.split(".", 1)[0]
-            for statement in tree.body
-            if isinstance(statement, (ast.Import, ast.ImportFrom))
+            for statement in _module_imports(tree)
             for alias in statement.names
         )
+        if import_counts["*"]:
+            continue
         bindings: dict[str, tuple[ast.ImportFrom, ast.alias]] = {}
         for statement in tree.body:
             if isinstance(statement, ast.ImportFrom):

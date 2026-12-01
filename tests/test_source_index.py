@@ -291,3 +291,45 @@ def test_python_export_origins_follow_direct_local_imports_only():
     assert render_python_export_declarations(
         sources, {"src/pkg/__init__.py": [(7, 10)]}, ambiguous_files
     ) == ""
+
+
+def test_selected_go_file_keeps_declarations_outside_repair_windows():
+    from agentless_ml.localization.related_declarations import render_related_declarations
+    from agentless_ml.localization.source_index import build_declaration_index
+
+    sources = {
+        "output.go": "package p\n\ntype Output struct {\n\tProfile\n}\n",
+        "profile.go": (
+            'package p\n\ntype Profile struct{}\n\nfunc (Profile) String() string { return "" }\n'
+        ),
+    }
+    files = build_declaration_index(sources).files
+    refs = render_related_declarations(
+        sources, {"output.go": [(1, 5)], "profile.go": [(1, 3)]}, files, sources.__getitem__
+    )
+    assert "func (Profile) String()" in refs
+    assert "type Profile struct{}" not in refs
+
+
+def test_python_conditional_rebinding_does_not_claim_an_export_origin():
+    from agentless_ml.localization.related_declarations import render_python_export_declarations
+    from agentless_ml.localization.source_index import build_declaration_index
+
+    initial = "from .first import key\n"
+    sources = {
+        "pkg/__init__.py": initial + "if condition:\n    from .second import key\n__all__ = ['key']\n",
+        "pkg/first.py": "def key():\n    return 1\n",
+        "pkg/second.py": "def key():\n    return 2\n",
+    }
+
+    def references():
+        files = build_declaration_index(sources).files
+        return render_python_export_declarations(sources, {"pkg/__init__.py": [(4, 4)]}, files)
+
+    assert references() == ""
+    sources["pkg/__init__.py"] = (
+        initial + "def nested():\n    from .second import key\n__all__ = ['key']\n"
+    )
+    assert "from .first import key" in references()
+    sources["pkg/__init__.py"] = initial + "\nfrom .second import *\n__all__ = ['key']\n"
+    assert references() == ""
