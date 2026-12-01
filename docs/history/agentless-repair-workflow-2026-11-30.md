@@ -135,3 +135,25 @@ the import area of `__init__.py`. The repair prompt also showed part of
 from that section. No candidate was exported or scored.
 
 Local artifacts are in `artifacts/agentless-spook-streaming-tomlkit-2026-12-01/`.
+
+### Edit coverage and SEARCH guidance
+
+The saved edit-localization prompts already showed the source behind the
+Tomlkit and True Myth rejections. Tomlkit showed the export-list entries.
+True Myth showed the neighboring declarations beyond the final writable
+line in `src/maybe.ts`. We updated the instruction to request an anchor at
+each distinct edit site. The repair prompt now lists the exact writable
+ranges and distinguishes text to copy into SEARCH from new text for
+REPLACE. Range calculation and edit validation are unchanged.
+
+We sent each revised localization prompt once using GPT-6 Astra xhigh on
+Spook streaming. In Tomlkit, the new reply selected line 54 among the
+export entries. The original reply selected line 31 at the start of the
+list. Line 54 makes part of the export list writable alongside the import
+area. In True Myth, the new reply selected line 1580 again. Its edit window
+still ends at line 1590, so this reply did not address the previous
+rejections at that boundary.
+
+Both replies parsed successfully. These two calls only checked edit
+localization. No repair requests, candidate tests, or DeepSWE scoring ran.
+Local evidence is in `artifacts/agentless-edit-coverage-checks-2026-12-01/`.

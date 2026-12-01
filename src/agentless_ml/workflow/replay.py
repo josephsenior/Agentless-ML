@@ -3,6 +3,7 @@
 import json
 
 from agentless_ml.localization.context import SYMBOL_INSERTION_GUIDANCE
+from agentless_ml.localization.edit import EDIT_COVERAGE_GUIDANCE
 
 
 class SavedLocalizationResponses:
@@ -52,7 +53,12 @@ class SavedLocalizationResponses:
         added_guidance_only = stage == "symbol-localization" and prompt == (
             f"{saved_prompt}\n\n{SYMBOL_INSERTION_GUIDANCE}\n"
         )
-        if not same_prompt and not added_guidance_only:
+        edit_guidance_only = (
+            stage == "edit-localization"
+            and prompt.count(EDIT_COVERAGE_GUIDANCE) == 1
+            and prompt.replace(EDIT_COVERAGE_GUIDANCE, "", 1) == saved_prompt
+        )
+        if not same_prompt and not added_guidance_only and not edit_guidance_only:
             if stage != "regression-selection" or (
                 response["text"].strip()
                 and sorted(prompt.splitlines()) != sorted(saved_prompt.splitlines())

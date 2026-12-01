@@ -21,6 +21,16 @@ the existing ten-line window around those lines, without line-number prefixes.
 That window can extend beyond the earlier symbol window; it is the resulting
 repair-context intervals, not just the selected lines, that bound patch edits.
 
+The edit prompt asks for a separate anchor at each place that needs editing.
+For example, when a new public name needs an import and an export entry,
+select a line in both places. The repair prompt lists the writable ranges
+and asks for exact SEARCH text from those ranges. Nearby read-only source
+can still help the model understand the code.
+
+A saved localization response can be replayed across this wording change
+when the rest of the prompt matches exactly. The run records that the prompt
+changed. Use a fresh edit-localization response to evaluate the new wording.
+
 Symbol localization asks for existing declarations or source lines. When the
 repair adds code, the model should point to an existing location near the
 insertion. The repair stage can then write the new code using the selected lines.

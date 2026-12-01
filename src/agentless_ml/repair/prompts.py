@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
+
 from agentless_ml.adapters.languages import get_language_adapter
 
 _RELEVANT_FILE_INSTRUCTION = """
@@ -19,7 +21,7 @@ We are currently solving the following issue within our repository. Here is the 
 ```
 {content}
 ```
---- END FILE ---{reference_section}
+--- END FILE ---{edit_scope}{reference_section}
 
 Please first localize the bug based on the issue statement, and then generate *SEARCH/REPLACE* edits to fix the issue.
 
@@ -79,12 +81,14 @@ def build_repair_prompt(
     language: str = "python",
     mixed_languages: bool = False,
     reference_declarations: str = "",
+    editable_intervals: Mapping[str, Sequence[tuple[int, int]]] | None = None,
 ) -> str:
     """Build the fixed repair-stage prompt.
 
     Python output is the v1.5.0 ``--cot --diff_format`` template plus the file
-    creation and deletion/rename instructions. Every language supplies its own
-    example edit; the instructions around it are shared.
+    creation and deletion/rename instructions, plus writable-range guidance
+    when the controller supplies edit-line intervals. Each language supplies
+    its own example edit.
     """
     if not problem_statement.strip():
         raise ValueError("problem_statement must not be empty")
@@ -98,12 +102,31 @@ def build_repair_prompt(
             "Wrap the *SEARCH/REPLACE* edit in blocks ```{language}...```.",
             "Wrap edits in fenced blocks. Use each file's language for its code.",
         )
+    edit_scope = ""
+    if editable_intervals is not None:
+        ranges = "\n".join(
+            f"- {path}: " + ", ".join(f"{start}-{end}" for start, end in spans)
+            for path, spans in editable_intervals.items()
+        )
+        edit_scope = (
+            "\n\nWritable ranges in the original source (inclusive):\n"
+            f"{ranges}\n"
+            "For an existing-file text edit, copy SEARCH verbatim from the editable "
+            "source above, preserving comments, whitespace, and indentation. Every "
+            "line of a SEARCH block must fit in one writable range. Never copy an omitted "
+            "line marker into SEARCH. For an insertion, "
+            "copy a nearby existing anchor within that range and put the new text "
+            "in REPLACE. Use read-only excerpts to understand behavior. "
+            "Put new or rewritten text only in REPLACE. If a later edit overlaps an "
+            "earlier edit in the same response, match the source as changed by that edit."
+        )
     return template.format(
         problem_statement=problem_statement,
         repair_relevant_file_instruction=_RELEVANT_FILE_INSTRUCTION,
         file_creation_instruction=FILE_CREATION_INSTRUCTION,
         file_operation_instruction=FILE_OPERATION_INSTRUCTION,
         content=selected_context.rstrip(),
+        edit_scope=edit_scope,
         reference_section=(
             "\n\nThe following source excerpts are read-only reference material. They do not "
             "grant permission to edit additional files or lines.\n"

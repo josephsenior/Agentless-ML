@@ -405,6 +405,11 @@ def test_edit_samples_do_not_share_allowed_lines(tmp_path, source):
         encoding="utf-8"
     )
     editable, reference = repair_prompt.split("--- BEGIN REFERENCE ---", 1)
+    assert "Writable ranges in the original source (inclusive):\n- calculator.py: 1-12" in editable
+    assert "copy SEARCH verbatim" in editable
+    assert "every distinct edit or insertion site" in (
+        Path(result.artifact_directory) / "prompts" / "edit-localization.txt"
+    ).read_text(encoding="utf-8")
     assert "subtotal = a + b" not in editable
     assert "subtotal = a + b" in reference
     assert [a.status for a in result.attempts] == ["repair_error", "repair_error", "validated"]

@@ -857,6 +857,7 @@ class FixedWorkflowController:
                         language=languages[0] if languages else self.task.language,
                         mixed_languages=len(languages) > 1,
                         reference_declarations=references,
+                        editable_intervals=spans if has_edit_localization else None,
                     )
 
                 edit_prompt = None
