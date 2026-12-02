@@ -18,6 +18,7 @@ from agentless_ml.shared_task import load_shared_task
 from agentless_ml.validation import RegressionTest
 from agentless_ml.workflow import FixedWorkflowController
 from agentless_ml.workflow.bedrock import BedrockResponses
+from agentless_ml.workflow.gemini import DEFAULT_GEMINI_MODEL, GeminiResponses
 from agentless_ml.workflow.opencode import DEFAULT_OPENCODE_MODEL, OpenCodeResponses
 from agentless_ml.workflow.replay import SavedLocalizationResponses, load_completed_repairs
 from agentless_ml.workflow.spook import DEFAULT_SPOOK_MODEL, SpookResponses
@@ -31,7 +32,7 @@ def main():
     parser.add_argument("--tasks", nargs="+", required=True)
     parser.add_argument("--records-root", type=Path, required=True)
     parser.add_argument("--repositories", type=Path, required=True)
-    parser.add_argument("--provider", choices=("opencode", "spook", "chatgpt-plan", "bedrock"), help="Model provider for live runs (default: opencode)")
+    parser.add_argument("--provider", choices=("opencode", "spook", "chatgpt-plan", "bedrock", "gemini"), help="Model provider for live runs (default: opencode)")
     parser.add_argument("--bedrock-region", default="eu-west-3")
     parser.add_argument("--grinta-root", type=Path, help="Required for --provider chatgpt-plan")
     parser.add_argument("--output", type=Path, required=True)
@@ -58,10 +59,13 @@ def main():
             parser.error("--recover-replies requires one task and no live model or replay options")
     else:
         provider_choice = args.provider or "opencode"
-        default_models = {"opencode": DEFAULT_OPENCODE_MODEL, "spook": DEFAULT_SPOOK_MODEL}
+        default_models = {
+            "opencode": DEFAULT_OPENCODE_MODEL, "spook": DEFAULT_SPOOK_MODEL,
+            "gemini": DEFAULT_GEMINI_MODEL,
+        }
         model = args.model or default_models.get(provider_choice, "gpt-6.2-sol")
         reasoning = args.reasoning
-        if reasoning is None and provider_choice != "opencode":
+        if reasoning is None and provider_choice not in {"opencode", "gemini"}:
             reasoning = "xhigh"
         try:
             if provider_choice == "chatgpt-plan":
@@ -72,6 +76,8 @@ def main():
                 parser.error("--grinta-root requires --provider chatgpt-plan")
             elif provider_choice == "opencode":
                 provider = OpenCodeResponses(model=model, reasoning=reasoning, env_file=ROOT / ".env")
+            elif provider_choice == "gemini":
+                provider = GeminiResponses(model=model, reasoning=reasoning, env_file=ROOT / ".env")
             elif provider_choice == "spook":
                 provider = SpookResponses(model=model, reasoning=reasoning, env_file=ROOT / ".env")
             else:

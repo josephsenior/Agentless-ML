@@ -145,6 +145,7 @@ def main(argv=None):
                       action="store_true", help="Use Spook API")
     live.add_argument("--live-subscription", action="store_true",
                       help="Use ChatGPT plan allowance")
+    live.add_argument("--live-gemini", action="store_true", help="Use Gemini 3.5 Flash-Lite")
     live.add_argument("--live-bedrock", action="store_true", help="Use Amazon Bedrock")
     parser.add_argument("--bedrock-region", default="eu-west-3")
     parser.add_argument("--grinta-root", type=Path)
@@ -175,7 +176,7 @@ def main(argv=None):
     if args.inspect_start:
         print(json.dumps(manifest, indent=2, sort_keys=True))
         return 0
-    if args.live_opencode or args.live_spook or args.live_subscription or args.live_bedrock:
+    if any((args.live_opencode, args.live_spook, args.live_subscription, args.live_bedrock, args.live_gemini)):
         if args.experiment or not args.repair_samples or args.repair_samples < 1:
             parser.error("Live mode requires positive --repair-samples and no --experiment")
         if args.live_subscription:
@@ -195,6 +196,17 @@ def main(argv=None):
                 try:
                     live_provider = OpenCodeResponses(
                         model=args.model or DEFAULT_OPENCODE_MODEL,
+                        reasoning=args.reasoning,
+                        env_file=ROOT / ".env",
+                    )
+                except ValueError as exc:
+                    parser.error(str(exc))
+            elif args.live_gemini:
+                from agentless_ml.workflow.gemini import DEFAULT_GEMINI_MODEL, GeminiResponses
+
+                try:
+                    live_provider = GeminiResponses(
+                        model=args.model or DEFAULT_GEMINI_MODEL,
                         reasoning=args.reasoning,
                         env_file=ROOT / ".env",
                     )
