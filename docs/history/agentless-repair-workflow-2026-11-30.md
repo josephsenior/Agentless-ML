@@ -331,3 +331,20 @@ regression checks remains the latest scored Tomlkit evidence.
 
 Local artifacts are in
 `artifacts/tomlkit-constructor-single-repair-2026-12-01/`.
+
+### First Gemini 3.5 Flash-Lite DeepSWE run
+
+We tried one fresh repair sample on `superjson-error-stack-serialization`
+with Gemini 3.5 Flash-Lite. The public baseline had 82 passing and two
+skipped cases. All five model requests completed: regression selection,
+file localization, symbol localization, edit localization and repair.
+Google reported 17,958 input tokens and 32,689 output tokens. The repair
+alone accounted for 32,283 output tokens.
+
+The repair response contained multiple versions of the edits. Two fenced
+SEARCH/REPLACE blocks lacked a preceding file path inside their fences.
+The parser stopped with `SEARCH block is missing a preceding '### path'`.
+No patch reached validation or DeepSWE scoring.
+
+Local evidence is in
+`artifacts/agentless-gemini-flash-lite-superjson-2026-12-02/`.
