@@ -91,6 +91,11 @@ to select another provider. For a single shared task, use `--live` or
 `--live-opencode` for OpenCode. The other flags are `--live-spook`,
 `--live-subscription`, and `--live-bedrock`.
 
+To use Gemini 3.5 Flash-Lite, set `GEMINI_API_KEY` or `GOOGLE_API_KEY` in the
+ignored root `.env` or in your environment. Use `--provider gemini` for a batch
+or `--live-gemini` for a single task. The provider uses the model's default
+reasoning settings.
+
 Repeat --reuse-localization TASK_ID RUN_DIRECTORY in a batch to reuse each
 specified run's saved regression-selection and localization replies. Repairs
 are generated live and scored in a fresh run.
